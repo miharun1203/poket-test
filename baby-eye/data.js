@@ -83,10 +83,42 @@ const SCENE = `<svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMax slice" a
 ${cloud(-14, 96, 1.050)}${cloud(238, 190, .9, 'slow')}${cloud(34, 262, .55, 'slow')}
 <path d="M0 470c70-62 150-56 214-14s130 34 186-22v366H0z" fill="#D3F2DF"/><path d="M0 548c88-52 176-46 250-14 60 26 104 16 150-14v280H0z" fill="url(#gG)"/>
 ${bloom(38, 566, 1.200, '#FFB3C4')}${bloom(366, 556, 1.300, '#fff')}${bloom(330, 584, .8, '#FFD0A8')}${bloom(74, 596, .8, '#fff')}</svg>`;
-// 랭킹 얼굴: 색 6가지 × 귀 4가지
-const FACE_C = [['#FFD7A8', '#F5A860'], ['#BFEBD3', '#6CC79A'], ['#FFC1CE', '#F47F97'], ['#E2D2FF', '#AE8FE8'], ['#FFE79B', '#EFBE3F'], ['#E9CDBB', '#BD8F75']];
-const FACE = n => { const [a, b] = FACE_C[n % 6], k = n % 4, ear = [`<circle cx="24" cy="24" r="14" fill="${b}"/><circle cx="76" cy="24" r="14" fill="${b}"/>`, `<path d="M14 38 18 6 44 22zM86 38 82 6 56 22z" fill="${b}" stroke="${b}" stroke-width="5" stroke-linejoin="round"/>`, `<ellipse cx="34" cy="16" rx="9" ry="21" fill="${b}"/><ellipse cx="66" cy="16" rx="9" ry="21" fill="${b}"/>`, `<path d="M50 20C52 2 72 0 82 8 76 24 62 28 50 20zM48 20C44 8 30 6 22 12 28 24 40 26 48 20z" fill="#7CCB9F"/>`][k];
-  return `<svg viewBox="-4 -8 108 112" aria-hidden="true">${ear}<circle cx="50" cy="58" r="41" fill="${a}"/><ellipse cx="34" cy="38" rx="10" ry="6" transform="rotate(-30 34 38)" fill="#fff" opacity=".6"/><ellipse cx="35" cy="58" rx="6" ry="7.500" fill="#4A2B36"/><ellipse cx="65" cy="58" rx="6" ry="7.500" fill="#4A2B36"/><circle cx="37" cy="55" r="2.500" fill="#fff"/><circle cx="67" cy="55" r="2.500" fill="#fff"/><circle cx="24" cy="70" r="6" fill="${b}" opacity=".6"/><circle cx="76" cy="70" r="6" fill="${b}" opacity=".6"/><path d="M43 70q7 7 14 0" stroke="#4A2B36" stroke-width="3.500" stroke-linecap="round" fill="none"/></svg>`; };
+// 랭킹 얼굴: 별명의 동물(NICK_B 순서)과 같은 얼굴. 배경색은 별명의 앞말로 정한다
+const FACE_BG = ['#FFD9E1', '#FFE9A8', '#CDF0DB', '#E6D9FF', '#FFDCC2', '#FFF'];
+const FACE = (() => {
+  const c = (x, y, r, f, o = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"${o}/>`, e = (x, y, a, b, f, o = '') => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}"${o}/>`, p = (d, f, o = '') => `<path d="${d}" fill="${f}"${o}/>`;
+  const two = f => f(1) + `<g transform="matrix(-1 0 0 1 100 0)">${f(-1)}</g>`, line = (d, k, w = 3) => p(d, 'none', ` stroke="${k}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`), D = '#4A2B36';
+  const round = (k, i, r = 12, x = 26, y = 30) => two(() => c(x, y, r, k) + c(x, y, r * .55, i)), tri = (k, i) => two(() => p('M20 44 21 12Q22 8 26 11L48 28z', k) + p('M26 34 27 20 38 28z', i)), long = (k, i) => two(() => e(37, 18, 9, 23, k, ' transform="rotate(-8 37 18)"') + e(37, 18, 4.500, 16, i, ' transform="rotate(-8 37 18)"'));
+  const head = f => e(50, 58, 35, 32, f), beak = (f, w = 9) => p(`M${50 - w} 64Q50 58 ${50 + w} 64 50 ${64 + w * 1.300} ${50 - w} 64z`, f), nose = (f = D, a = 5, b = 3.500) => e(50, 64, a, b, f), smile = line('M43 70q3.500 5 7 0 3.500 5 7 0', D, 2.500), whisk = two(() => line('M24 65 12 62M24 70 13 72', D, 2)), tummy = f => e(50, 70, 17, 13, f), feel = k => two(() => line('M42 30Q38 16 29 13', k, 3) + c(29, 13, 4, k));
+  // [뒤에 그릴 것, 머리, 얼굴 무늬, 코와 입]
+  const A = [
+    [round('#C9793F', '#FFD9B8'), '#E39A5B', p('M46 27h8l-2 18h-4z', '#9C5528') + two(() => e(31, 70, 11, 9, '#FFE3C6')), nose() + smile],
+    [line('M50 26V14M50 14Q42 4 35 10M50 14Q58 4 65 10', '#A9DCD0', 5), '#9C93D8', p('M17 66Q50 80 83 66 78 90 50 90 22 90 17 66z', '#F3EFFF'), line('M41 70q9 8 18 0', D)],
+    [two(() => p('M18 42 20 14 44 28z', '#A8744F')), '#C08A60', two(() => c(35, 56, 14, '#FFF1DC')), beak('#F5A53C', 6)],
+    [long('#F7E9E4', '#FFB3C4'), '#FFF6F2', '', nose('#F47F97') + smile],
+    [e(50, 50, 46, 38, '#5FAE7D') + line('M22 26 34 38M78 26 66 38M50 12V26', '#8FD0A6', 5), '#A9E0B4', '', line('M42 69q8 7 16 0', D)],
+    ['', '#5D5470', p('M50 40Q30 30 25 52 22 84 50 87 78 84 75 52 70 30 50 40z', '#fff'), beak('#F9A93F', 7)],
+    [tri('#EE8640', '#5B3A33'), '#F79A52', p('M16 62Q36 60 50 74 64 60 84 62 76 90 50 90 24 90 16 62z', '#FFF6EC'), nose() + smile],
+    [round('#A9A3B5', '#F3D3DD', 18, 17, 42), '#BDB7C9', '', e(50, 65, 7, 10, '#4F4659') + line('M43 78q7 5 14 0', D, 2.500)],
+    [Array.from({ length: 12 }, (_, i) => c((50 + 37 * Math.cos(i * Math.PI / 6)).toFixed(1), (56 + 35 * Math.sin(i * Math.PI / 6)).toFixed(1), 12, '#D9803A')).join(''), '#FBC668', tummy('#FFF0D0'), nose('#8A4A2B') + smile],
+    [round('#8C6249', '#C79B7E', 8, 22, 36), '#A67A5D', e(50, 72, 22, 15, '#F6E3CF'), nose(D, 6, 4) + smile + whisk],
+    [p('M8 66 14 52 6 44 18 38 14 26 27 26 28 13 39 19 45 7 52 17 62 8 65 20 77 15 76 28 88 29 84 41 95 47 87 54 92 66 80 80H20z', '#8D6650'), '#FCE0C0', '', nose() + smile],
+    [two(() => e(20, 40, 21, 25, '#F9A0B5', ' transform="rotate(-24 20 40)"') + e(22, 76, 15, 15, '#FFCB6B') + c(18, 38, 8, '#FFE3EA')) + feel('#7B5A8E'), '#FFE3A6', '', line('M42 69q8 7 16 0', D)],
+    [round('#4B414D', '#4B414D', 13, 22, 30), '#FFFFFF', two(() => e(34, 58, 11, 13, '#4B414D', ' transform="rotate(25 34 58)"')), nose() + smile],
+    [line('M50 28Q46 14 54 10M52 28Q58 18 63 18', '#F0B92E', 5), '#FFD95C', '', e(50, 69, 14, 7, '#F78F3A') + line('M38 69q12 5 24 0', '#B85A1C', 2)],
+    [round('#A793B8', '#F3C6D4', 9, 26, 30), '#BBA8CC', e(50, 74, 27, 17, '#DACBE6'), two(() => e(41, 69, 3, 4, '#7A6590')) + line('M38 80q12 6 24 0', D)],
+    [two(() => line('M39 32V14', '#C98B3C', 5) + c(39, 12, 5.500, '#8F5B2B') + e(17, 42, 11, 6, '#F4C04E', ' transform="rotate(20 17 42)"')), '#FCD468', c(50, 34, 5, '#D99A3E') + two(() => c(24, 48, 5, '#D99A3E')) + e(50, 75, 20, 13, '#FFF0C9'), two(() => e(45, 71, 2, 2.500, '#8F5B2B')) + line('M42 78q8 5 16 0', D)],
+    ['', '#7C6270', e(50, 73, 21, 14, '#C9AEB4'), e(50, 66, 9, 7, '#FF9DB2') + line('M43 78q7 5 14 0', D) + whisk],
+    [p('M44 30Q46 10 62 8 58 20 64 32z', '#7FBFB6'), '#97D3CB', e(50, 76, 24, 12, '#F0FBF8'), line('M36 72q14 11 28 0', D)],
+    ['', '#F6CF9B', two(() => p('M24 32Q4 32 8 62 12 76 22 70 30 56 32 36z', '#B97745')) + tummy('#FFF3DF'), nose(D, 6, 4.500) + smile + e(50, 78, 4, 5, '#F47F97')],
+    [tri('#F2B45F', '#FFC9D3'), '#FBC577', line('M50 28V38M41 30l1 7M59 30l-1 7', '#D98A35', 4), nose('#F47F97', 4, 3) + smile + whisk],
+    [round('#7E7078', '#D9CBD0', 11, 25, 30), '#A99CA3', p('M17 56Q34 40 50 54 66 40 83 56 76 74 60 68L50 64 40 68Q24 74 17 56z', '#584A55') + tummy('#F1E8EA'), nose() + smile],
+    ['', '#F0DCC4', p('M16 52Q18 26 50 26 82 26 84 52 66 40 50 48 34 40 16 52z', '#A9633D') + two(() => c(27, 71, 6, '#6B4437')), beak('#5B4650', 5)],
+    [feel('#4B3A44'), '#F2606A', p('M18 48Q24 26 50 26 76 26 82 48 50 36 18 48z', '#4B3A44') + two(() => c(24, 62, 5, '#4B3A44') + c(36, 82, 5, '#4B3A44')), line('M42 69q8 7 16 0', D)],
+    [p('M14 70Q4 92 18 92 28 92 28 82 32 98 42 92 46 88 50 92 54 88 58 92 68 98 72 82 72 92 82 92 96 92 86 70z', '#F07F93'), '#FA97A8', two(() => c(33, 36, 4, '#FFC2CC')) + c(50, 31, 3.500, '#FFC2CC'), e(50, 71, 5, 6, '#B63F58')]];
+  const eyes = two(() => e(35, 57, 5.500, 7, D) + c(37, 54, 2.300, '#fff')), light = b => [12, 16, 20].includes(b);
+  return (b, a) => { const [back, f, mark, mouth] = A[b] || A[12], ring = light(b) ? two(() => c(35, 57, 8.500, '#fff')) : ''; return `<svg viewBox="-6 -4 112 112" aria-hidden="true">${c(50, 52, 54, FACE_BG[(a | 0) % 6])}<g transform="translate(5 7) scale(.9)">${back}${head(f)}${mark}${ring}${eyes}${two(() => e(23, 69, 5.500, 4, '#FF8FA3', ' opacity=".55"'))}${mouth}</g></svg>`; };
+})();
 
 const ROOM_SVG = `
 <rect width="400" height="372" fill="#FFF1CC"/>

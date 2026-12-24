@@ -86,7 +86,7 @@ function loadDet() {
   if (DET.state === 'load' || DET.state === 'ready') return;
   DET.state = 'load'; DET.v = 0; DET.worker?.terminate(); DET.two = false;
   const fail = () => { DET.state = 'fail'; DET.wait?.(null); DET.wait = null; detNote(); };
-  try { DET.worker = new Worker('detector.js?v=7', { type: 'module' }); } catch { return fail(); }
+  try { DET.worker = new Worker('detector.js?v=8', { type: 'module' }); } catch { return fail(); }
   DET.worker.onerror = fail;
   DET.worker.onmessage = ({ data: d }) => {
     if (d.t === 'load') { DET.v = d.v; detNote(); }
@@ -527,7 +527,7 @@ function finish() {
 
 /* ───────── 랭킹: 보기 드문 것을 찾을수록 높은 점수 ───────── */
 // 점수는 서버 규칙(setup/rules-babyeye.json)이 다시 계산해 맞을 때만 받아 준다. 사진, 아이 이름, 위치는 보내지 않는다
-const FB = { key: 'AIzaSyCEfMYLyw6eaIIW65Rj3u5wmntSNLwzWg', db: 'https://fantastic-beasts-10d8f-default-rtdb.firebaseio.com/babyeye', id: 'https://identitytoolkit.googleapis.com/v1/accounts:signUp', tok: 'https://securetoken.googleapis.com/v1/token' };
+const FB = { key: 'AIzaSyCEfMYlyw6eqzIJW65Rj3u6wnmtSWLwzWg', db: 'https://fantastic-beasts-10d8f-default-rtdb.firebaseio.com/babyeye', id: 'https://identitytoolkit.googleapis.com/v1/accounts:signUp', tok: 'https://securetoken.googleapis.com/v1/token' };
 const NICK_A = '용감한 반짝이는 씩씩한 재빠른 포근한 다정한 호기심많은 노래하는 춤추는 졸린 배고픈 신나는 꼼꼼한 느긋한 똑똑한 엉뚱한 웃는 통통한 날쌘 조용한 상냥한 힘센 꿈꾸는 멋쟁이'.split(' ');
 const NICK_B = '다람쥐 고래 부엉이 토끼 거북이 펭귄 여우 코알라 사자 수달 고슴도치 나비 판다 오리 하마 기린 두더지 돌고래 강아지 고양이 너구리 참새 무당벌레 문어'.split(' ');
 const EPOCH = 313200000, SPAN = { w: 6048e5, s: 24192e5 }; // 월요일 0시(한국) 시작. w 한 주, s 4주 시즌
@@ -587,7 +587,7 @@ async function report(k) {
   if (bonus && S.rank) { const n = [...byName.values()].find(x => x.key === k).name; toast(bonus === 50 ? `이번 시즌 ${josa(n, '을', '를')} 첫 번째로 찾았어! 보너스 +50점` : `${josa(n, '은', '는')} 아직 찾은 친구가 적어! 보너스 +20점`); }
 }
 const topOf = async (p, g) => Object.entries(await db(`board/${p}/${g}`, '&orderBy=%22s%22&limitToLast=50') || {}).filter(([, v]) => v && Number.isFinite(v.s)).map(([u, v]) => ({ u, s: v.s, n: v.n | 0, a: v.a, b: v.b, at: v.at })).sort((x, y) => y.s - x.s || x.at - y.at);
-const face = x => { const n = el('span', { cls: 'face', 'aria-hidden': 'true' }); n.innerHTML = FACE((x.b | 0) + (x.a | 0) * 5); return n; };
+const face = x => { const n = el('span', { cls: 'face', 'aria-hidden': 'true' }); n.innerHTML = FACE(x.b, x.a); return n; };
 
 function rankPage() {
   const id = ++pageId, box = $('rankBox'); if (!S.rank) return joinPage();
