@@ -31,7 +31,7 @@ const byId = new Map(), byName = new Map();
 for (const line of WORDS_RAW.trim().split('\n')) {
   const [ids, name, eng, cat, tags, warn, say, ask] = line.split('|'), w = { name, eng, cat: CATS[cat], tags, warn: warn === 'w', say, ask };
   // 인식 번호는 실제 사진에 자주 나오는 순서와 거의 같다. 번호 73개마다 한 단계, 다칠 수 있는 물건은 0점
-  w.no = Math.min(...ids.split(',').map(Number)); w.key = 'k' + w.no; w.tier = w.warn ? -1 : Math.floor((w.no - 1) / 73);
+  w.no = Math.min(...ids.split(',').map(Number)); w.key = 'k' + w.no; w.tier = w.warn ? -1 : w.no > 1000 ? +tags.match(/\d/)[0] : Math.floor((w.no - 1) / 73);
   byName.set(name, w); ids.split(',').forEach(i => byId.set(+i, w));
 }
 for (const r of ROOM_ITEMS) STORIES[r.n] = MODES.map(([k]) => r.stories[k]);
@@ -77,18 +77,19 @@ const str = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
 
 /* ───────── 사물 인식기 ───────── */
 // 라벨이 달린 사진 128장으로 재서 정한 값: 이름표는 SHOW, 소리로 말하는 것은 더 확실한 SURE부터
-const SHOW = .5, SURE = .65, SIZE = 416, DET = { state: 'off', v: 0, worker: null, id: 0, wait: null, now: null };
+const SHOW = .5, SURE = .65, SIZE = 416, DET = { state: 'off', v: 0, worker: null, id: 0, wait: null, now: null, two: false };
 const probe = el('canvas', { width: SIZE, height: SIZE }), pctx = probe.getContext('2d', { willReadFrequently: true });
 const wait = (p, ms) => { let t; return Promise.race([p, new Promise(r => t = setTimeout(r, ms))]).finally(() => clearTimeout(t)); };
 function loadDet() {
   if (DET.state === 'load' || DET.state === 'ready') return;
-  DET.state = 'load'; DET.v = 0; DET.worker?.terminate();
+  DET.state = 'load'; DET.v = 0; DET.worker?.terminate(); DET.two = false;
   const fail = () => { DET.state = 'fail'; DET.wait?.(null); DET.wait = null; detNote(); };
-  try { DET.worker = new Worker('detector.js?v=4', { type: 'module' }); } catch { return fail(); }
+  try { DET.worker = new Worker('detector.js?v=5', { type: 'module' }); } catch { return fail(); }
   DET.worker.onerror = fail;
   DET.worker.onmessage = ({ data: d }) => {
     if (d.t === 'load') { DET.v = d.v; detNote(); }
     else if (d.t === 'ready') { DET.state = 'ready'; DET.threads = d.threads; detNote(); }
+    else if (d.t === 'check') DET.two = true;
     else if (d.t === 'fail') fail();
     else if (d.t === 'out' && d.id === DET.id) { DET.wait?.(d.list); DET.wait = null; }
   };
@@ -112,8 +113,22 @@ async function detect(src) {
   const all = list.map(d => ({ p: d.p, w: byId.get(d.c), b: [c((d.b[0] * vw - off) / w), c(d.b[1]), c((d.b[2] * vw - off) / w), c(d.b[3])] })).filter(d => d.w && d.b[2] - d.b[0] > .03 && d.b[3] - d.b[1] > .02);
   return Object.assign(all, { dark: sum / n < 24 });
 }
+// 두 번째 확인: 이름표가 붙은 곳만 잘라 다른 모델에게 다시 묻는다. 결과는 가장 그럴듯한 낱말과 확률
+const small = el('canvas', { width: 192, height: 192 }), mctx = small.getContext('2d', { willReadFrequently: true });
+const alike = (a, b) => a === b || ALIKE.some(g => g.includes(a) && g.includes(b));
+async function recheck(src, b) {
+  while (DET.now) await DET.now;
+  if (!DET.two) return null;
+  const W = src.width, H = src.height, dx = (b[2] - b[0]) * .12, dy = (b[3] - b[1]) * .12, x = Math.max(0, b[0] - dx) * W, y = Math.max(0, b[1] - dy) * H, w = Math.min(1, b[2] + dx) * W - x, h = Math.min(1, b[3] + dy) * H - y;
+  mctx.drawImage(src, x, y, Math.max(2, w), Math.max(2, h), 0, 0, 192, 192); const px = mctx.getImageData(0, 0, 192, 192).data;
+  const id = ++DET.id, p = DET.now = new Promise(r => DET.wait = r); DET.worker.postMessage({ id, two: true, px: px.buffer }, [px.buffer]);
+  const list = await p; if (DET.now === p) DET.now = null; if (!list) return null;
+  const sum = new Float32Array(CHECK_WORDS.length); for (let i = 0; i < 1000; i++) if (CHECK_MAP[i] >= 0) sum[CHECK_MAP[i]] += list[i];
+  let k = 0; for (let i = 1; i < sum.length; i++) if (sum[i] > sum[k]) k = i; return { n: CHECK_WORDS[k], c: sum[k] };
+}
+const MID = r => { const m = Math.min(1, r) * .9 / 2, n = Math.min(1, 1 / r) * .9 / 2; return [.5 - n, .5 - m, .5 + n, .5 + m]; }; // 화면 가운데 네모 (r = 가로/세로)
 const iou = (a, b) => { const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); if (w <= 0 || h <= 0) return 0; const i = w * h; return i / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i); };
-const toObj = (d, all) => ({ n: d.w.name, w: d.w, b: d.b.slice(), a: [...new Set(all.filter(x => x.w !== d.w && iou(x.b, d.b) > .5).map(x => x.w.name))].slice(0, 3) });
+const toObj = (d, all) => ({ n: d.w.name, w: d.w, dw: d.w, b: d.b.slice(), a: [...new Set(all.filter(x => x.w !== d.w && iou(x.b, d.b) > .5).map(x => x.w.name))].slice(0, 3) });
 
 /* ───────── 목소리 ───────── */
 const V = {
@@ -252,36 +267,58 @@ const jump = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += M
 
 // 실시간 인식: 한 장이 끝나면 다음 장. 느린 휴대폰에서는 저절로 천천히 돌고, 1초에 7장을 넘지 않아 덜 뜨거워진다
 async function look(my) {
-  let none = 0;
+  let none = 0, last = null;
   while (my === loopId && mode === 'live') {
     const t0 = performance.now();
     if (DET.state === 'ready' && video.readyState >= 2 && !document.hidden) {
       const W = video.videoWidth, H = video.videoHeight, r = $('stage').clientWidth / $('stage').clientHeight, w = Math.min(W, H * r), h = Math.min(H, W / r);
       freeze(video, (W - w) / 2, (H - h) / 2, w, h);
-      const was = look16(), list = await detect(shot); if (my !== loopId || mode !== 'live') return;
+      const was = look16(); if (last && jump(last, was)) { objs.forEach(unpin); objs = []; seenMid = null; } last = was;
+      const list = await detect(shot); if (my !== loopId || mode !== 'live') return;
       if (list && jump(was, look16())) { objs.forEach(unpin); objs = []; ring(30); hint('천천히 움직여 봐'); }
       else if (list) {
-        track(list); none = objs.length ? 0 : none + 1; ring(objs.length ? 100 : 30);
-        hint(list.dark ? '너무 어두워. 밝은 곳으로 가 볼까?' : objs.length ? '이름표를 눌러 봐!' : none > 12 ? '더 가까이 비춰 볼까?' : '궁금한 걸 비춰 봐');
+        await verify(my); if (my !== loopId || mode !== 'live') return;
+        if (jump(was, look16())) { objs.forEach(unpin); objs = []; continue; }
+        track(list); const any = objs.some(o => o.on); none = any ? 0 : none + 1; ring(any ? 100 : 30);
+        hint(list.dark ? '너무 어두워. 밝은 곳으로 가 볼까?' : any ? '이름표를 눌러 봐!' : none > 12 ? '더 가까이 비춰 볼까?' : '궁금한 걸 비춰 봐');
       }
     }
     await new Promise(r => setTimeout(r, Math.max(20, 140 - (performance.now() - t0))));
   }
 }
+// 한 장마다 하나씩 확인한다: 아직 확인하지 않은 이름표가 먼저, 없으면 화면 가운데를 본다
+let turn = 0, seenMid = null;
+async function verify(my) {
+  if (!DET.two) return; turn++;
+  const o = objs.filter(o => !o.mid && o.hit > 1 && !o.miss && (o.tries || 0) < 3).sort((a, b) => (a.tries || 0) - (b.tries || 0) || b.p - a.p)[0];
+  if (o && (turn % 3 || !objs.length)) {
+    const r = await recheck(shot, o.b); if (!r || my !== loopId) return; o.tries = (o.tries || 0) + 1;
+    if (r.c >= .6 && !alike(o.dw.name, r.n)) rewrite(o, r); else if (r.c > .3 && alike(o.dw.name, r.n)) { o.good = true; o.tries = 3; if (o.w !== o.dw) { o.w = o.dw; o.n = o.dw.name; } }
+    return;
+  }
+  const b = MID(shot.width / shot.height), r = await recheck(shot, b); if (!r || my !== loopId) return;
+  const m = objs.find(o => o.mid), hit = r.c >= .7;
+  if (m) { if (hit && m.n === r.n) { m.hit++; m.miss = 0; m.p = r.c; } else m.miss += 2; }
+  else if (hit && seenMid === r.n && !objs.some(o => o.on && alike(o.n, r.n))) objs.push({ n: r.n, w: byName.get(r.n), dw: null, mid: true, b, a: [], p: r.c, hit: 2, miss: 0, good: true });
+  seenMid = hit ? r.n : null;
+}
+function rewrite(o, r) { if (o.n !== r.n) o.a = [o.n, ...o.a].slice(0, 3); o.n = r.n; o.w = byName.get(r.n); o.good = true; o.c = r.c; }
+
 // 흔들림 없이 따라가기: 두 번 이어서 보이면 이름표를 붙이고, 세 번 안 보이면 뗀다
 function track(list) {
   const top = S.age === 3 ? 4 : 6, left = new Set(list);
   for (const o of objs) {
-    let best = null, v = .15; for (const d of left) if (d.w === o.w && d.p > .28) { const s = iou(d.b, o.b); if (s > v) { v = s; best = d; } }
-    if (best) { left.delete(best); o.miss = 0; o.hit++; o.p = o.p * .6 + best.p * .4; o.a = toObj(best, list).a; const k = v > .8 ? .35 : .75; o.b = o.b.map((x, i) => x + (best.b[i] - x) * k); } else o.miss++;
+    if (o.mid) { if (objs.some(x => !x.mid && x.on && alike(x.n, o.n))) o.miss = 9; continue; }
+    let best = null, v = .15; for (const d of left) if (d.w === o.dw && d.p > .25) { const s = iou(d.b, o.b); if (s > v) { v = s; best = d; } }
+    if (best) { left.delete(best); o.miss = 0; o.hit++; o.p = o.p * .6 + best.p * .4; if (o.w === o.dw) o.a = toObj(best, list).a; const k = v > .8 ? .35 : .75; o.b = o.b.map((x, i) => x + (best.b[i] - x) * k); } else o.miss++;
   }
-  for (const d of left) if (d.p > SHOW && !objs.some(o => o.w === d.w || iou(o.b, d.b) > .7) ) objs.push(Object.assign(toObj(d, list), { p: d.p, hit: 1, miss: 0 }));
+  for (const d of left) if (d.p > (DET.two ? .3 : SHOW) && !objs.some(o => o.dw === d.w || iou(o.b, d.b) > .7) ) objs.push(Object.assign(toObj(d, list), { p: d.p, hit: 1, miss: 0 }));
   const gone = objs.filter(o => o.miss > 2); objs = objs.filter(o => o.miss <= 2).sort((a, b) => b.hit - a.hit || b.p - a.p);
   objs.slice(12).forEach(o => gone.push(o)); objs.length = Math.min(objs.length, 12);
-  const show = objs.filter(o => o.hit > 1).slice(0, top); objs.forEach(o => o.on = show.includes(o)); gone.forEach(unpin); drawPins();
+  const names = new Set(), show = objs.filter(o => o.hit > 1 && (o.good || o.p > SHOW) && !names.has(o.n) && names.add(o.n)).slice(0, top); objs.forEach(o => o.on = show.includes(o)); gone.forEach(unpin); drawPins();
   // 글을 못 읽는 아이를 위해 새로 나타난 이름을 말해 준다
   const now = Date.now(); if (!S.sayName || V.state !== 'off' || now - sayAt < 2200) return;
-  const fresh = show.filter(o => o.hit > 3 && o.p > SURE && now - (said.get(o.n) || 0) > 45e3).sort((a, b) => (b.b[2] - b.b[0]) * (b.b[3] - b.b[1]) - (a.b[2] - a.b[0]) * (a.b[3] - a.b[1]))[0];
+  const fresh = show.filter(o => o.hit > 3 && firm(o) && now - (said.get(o.n) || 0) > 45e3).sort((a, b) => (b.b[2] - b.b[0]) * (b.b[3] - b.b[1]) - (a.b[2] - a.b[0]) * (a.b[3] - a.b[1]))[0];
   if (fresh) { said.set(fresh.n, now); sayAt = now; V.say(fresh.n + '!'); }
 }
 function freeze(src, x, y, w, h) {
@@ -311,10 +348,21 @@ $('file').onchange = async e => {
     source = 'photo'; clearPins(); stage('result'); freeze(bmp, 0, 0, bmp.width, bmp.height); fit(); bmp.close(); hint('뭐가 있나 보는 중이야'); loadDet();
     for (let i = 0; i < 600 && DET.state === 'load'; i++) { hint($('learn').textContent); await new Promise(r => setTimeout(r, 200)); if (mode !== 'result' || source !== 'photo') return; }
     const list = await detect(shot); if (mode !== 'result' || source !== 'photo') return;
-    const seen = []; for (const d of list || []) if (d.p > SHOW && seen.length < 8 && !seen.some(o => o.w === d.w || iou(o.b, d.b) > .7)) seen.push(Object.assign(toObj(d, list), { on: true }));
+    const seen = [], r0 = await photoCheck(list || [], seen); if (mode !== 'result' || source !== 'photo') return;
+    if (!r0) for (const d of list || []) if (d.p > SHOW && seen.length < 8 && !seen.some(o => o.w === d.w || iou(o.b, d.b) > .7)) seen.push(Object.assign(toObj(d, list), { on: true }));
     objs = seen; drawPins(); hint(objs.length ? '이름표를 눌러 봐!' : list ? '아는 게 안 보여. 다른 사진을 골라 볼까?' : '지금은 볼 수 없어. 잠시 뒤에 다시 해 볼까?');
   } catch { stage('idle'); $('homeNote').replaceChildren('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.'); }
 };
+
+// 사진: 후보를 모두 다시 확인하고, 화면 전체에서도 한 번 더 찾는다
+async function photoCheck(list, seen) {
+  for (let i = 0; i < 40 && !DET.two && DET.state === 'ready'; i++) await new Promise(r => setTimeout(r, 200));
+  if (!DET.two) return false;
+  const add = o => { if (seen.length < 8 && !seen.some(x => x.n === o.n || iou(x.b, o.b) > .7)) seen.push(Object.assign(o, { on: true })); }, cand = [];
+  for (const d of list) if (d.p > .3 && cand.length < 10 && !cand.some(c => c.w === d.w || iou(c.b, d.b) > .8)) cand.push(d);
+  for (const d of cand) { const r = await recheck(shot, d.b), o = toObj(d, list); if (r && r.c >= .6 && !alike(o.n, r.n)) { rewrite(o, r); add(o); } else if (d.p > SHOW || (r && r.c > .3 && alike(o.n, r.n))) add(o); }
+  const all = await recheck(shot, [0, 0, 1, 1]); if (all && all.c >= .7 && !seen.some(o => alike(o.n, all.n))) add({ n: all.n, w: byName.get(all.n), b: [.08, .08, .92, .92], a: [], good: true }); return true;
+}
 
 let roomImg = null;
 const roomImage = () => roomImg ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { roomImg = null; no(); }; i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 400 500">${ROOM_SVG}</svg>`); });
@@ -325,6 +373,7 @@ async function startRoom() {
   } catch { toast('그림을 불러오지 못했어요.'); }
 }
 
+const firm = o => (o.c || 0) >= .7 || (o.mid && o.p >= .7) || (o.p >= SURE && (o.good || !DET.two || o.tries > 1)); // 소리로 말하고 점수를 줄 만큼 확실한가
 function unpin(o) { o.box?.remove(); o.pin?.remove(); }
 function drawPins() {
   const P = $('plate').clientWidth, Q = $('plate').clientHeight, off = $('plate').offsetTop, lim = $('app').clientHeight - 190 - off, used = [], host = $('pins');
@@ -342,9 +391,9 @@ function drawPins() {
 }
 function choose(o) {
   if (mode === 'live') {
-    o.sure = o.p >= SURE && o.hit > 3;
+    o.sure = firm(o) && o.hit > 3;
     hold(); // 멈춘 장면에서 자리를 한 번 더 맞춘다
-    const my = loopId; detect(shot).then(list => { const d = (list || []).find(d => d.w === o.w && iou(d.b, o.b) > .1); if (d && my === loopId && sel === o) { o.b = d.b; drawPins(); if (!$('confirm').hidden) lift(o); } });
+    const my = loopId; detect(shot).then(list => { const d = (list || []).find(d => d.w === o.dw && iou(d.b, o.b) > .1); if (d && my === loopId && sel === o) { o.b = d.b; drawPins(); if (!$('confirm').hidden) lift(o); } });
   }
   sel = o; drawPins(); chime(POP);
   if (o.got && cards.has(o.got)) { openCard(cards.get(o.got)); return; }
@@ -397,7 +446,7 @@ function openCard(c, o = {}) {
 // 희귀도 표시: 점수와 그 근거
 function rarity(c) {
   const w = byName.get(c.name); if (!w || w.tier < 0) return null;
-  const [p, t] = TIERS[w.tier]; return el('button', { cls: 'rare t' + w.tier, on: () => toast(`실제 사진 자료에 자주 나오는 순서로 365가지 중 ${w.no}번째예요. 뒤로 갈수록 보기 드물어서 점수가 높아요.`) }, icon('star'), `${t} ${cScored ? '+' : ''}${p}점`);
+  const [p, t] = TIERS[w.tier]; return el('button', { cls: 'rare t' + w.tier, on: () => toast(w.no > 1000 ? '흔한 사물 365가지에 없는 동물이라 점수가 높아요. 동네에서 볼 수 있으면 40점, 동물원이나 바다에 가야 보이면 70점이에요.' : `실제 사진 자료에 자주 나오는 순서로 365가지 중 ${w.no}번째예요. 뒤로 갈수록 보기 드물어서 점수가 높아요.`) }, icon('star'), `${t} ${cScored ? '+' : ''}${p}점`);
 }
 const speakCard = () => cView === 'say' && cur.voice ? V.play(cur.voice) : V.say(cardText());
 function drawCard() {

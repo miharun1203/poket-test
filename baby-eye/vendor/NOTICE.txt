@@ -2,3 +2,4 @@
 - D-FINE-S (Objects365) 사물 인식 모델: Apache-2.0, github.com/Peterande/D-FINE (416px ONNX로 변환, 가중치 16비트 저장)
 - ONNX Runtime Web: MIT, Microsoft
 - 주아체: SIL OFL 1.1, 우아한형제들
+- EfficientNetV2-B0 (timm, ImageNet-1k) 확인 모델: Apache-2.0, github.com/huggingface/pytorch-image-models (192px ONNX로 변환, 가중치 16비트 저장)
