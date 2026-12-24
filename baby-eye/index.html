@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Baby Eye</title>
 <meta name="description" content="비추면 이름과 이야기를 들려주는 우리 아이 사물 도감. 카메라 영상은 휴대폰 밖으로 나가지 않아요.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://fantastic-beasts-10d8f-default-rtdb.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#FFEBDA">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png?v=3">
-<link rel="apple-touch-icon" href="icon-192.png?v=3">
+<link rel="icon" href="icon-192.png?v=4">
+<link rel="apple-touch-icon" href="icon-192.png?v=4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Baby Eye">
 <link rel="preload" href="vendor/jua.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=3">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 <div id="app">
@@ -71,6 +71,8 @@
 
   <section id="s-play" class="screen" hidden><div id="play"></div></section>
 
+  <section id="s-rank" class="screen" hidden><div id="rankBox"></div></section>
+
   <section id="s-parent" class="screen light" hidden>
     <header class="top"><h2>보호자 화면</h2><button class="round" data-act="home" aria-label="닫기"><svg><use href="#i-x"/></svg></button></header>
     <div id="parent"></div>
@@ -80,6 +82,7 @@
     <button data-tab="find"><svg><use href="#i-eye"/></svg>찾기</button>
     <button data-tab="dex"><svg><use href="#i-dex"/></svg>도감</button>
     <button data-tab="play"><svg><use href="#i-play"/></svg>놀이</button>
+    <button data-tab="rank"><svg><use href="#i-cup"/></svg>랭킹</button>
   </nav>
 
   <div id="rest" hidden><div class="eyes shut" aria-hidden="true"><i></i><i></i></div><h2>눈이 쉬는 시간이야</h2><p>오늘 정한 시간만큼 놀았어. 이제 진짜 눈으로 둘러보자!</p><button class="text" data-act="more">보호자: 10분 더 하기</button></div>
@@ -101,13 +104,14 @@
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-dex" viewBox="0 0 24 24"><rect x="3" y="3" width="7.500" height="7.500" rx="2"/><rect x="13.500" y="3" width="7.500" height="7.500" rx="2"/><rect x="3" y="13.500" width="7.500" height="7.500" rx="2"/><rect x="13.500" y="13.500" width="7.500" height="7.500" rx="2"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.500v7l5.500-3.500z"/></symbol>
+  <symbol id="i-cup" viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3v1a4 4 0 0 0 4 4M17 6h4v1a4 4 0 0 1-4 4M12 15v4M8 20h8"/></symbol>
   <symbol id="i-snd" viewBox="0 0 24 24"><path d="M4 9.500h4l5-4v13l-5-4H4zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.700 5.800 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3.100 1.200-6.200L3 9.600l6.300-.8z"/></symbol>
 </svg>
-<script src="data.js?v=3"></script>
-<script src="words.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="data.js?v=4"></script>
+<script src="words.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

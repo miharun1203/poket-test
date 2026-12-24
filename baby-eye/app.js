@@ -25,20 +25,24 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 let toastT; const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 3200); };
 
 /* ───────── 사물 사전 ───────── */
+const TIERS = [[10, '흔해요'], [20, '가끔 보여요'], [40, '드물어요'], [70, '아주 드물어요'], [100, '보물이에요']];
 // 인식 번호 → 낱말, 이름 → 낱말
 const byId = new Map(), byName = new Map();
 for (const line of WORDS_RAW.trim().split('\n')) {
   const [ids, name, eng, cat, tags, warn, say, ask] = line.split('|'), w = { name, eng, cat: CATS[cat], tags, warn: warn === 'w', say, ask };
+  // 인식 번호는 실제 사진에 자주 나오는 순서와 거의 같다. 번호 73개마다 한 단계, 다칠 수 있는 물건은 0점
+  w.no = Math.min(...ids.split(',').map(Number)); w.key = 'k' + w.no; w.tier = w.warn ? -1 : Math.floor((w.no - 1) / 73);
   byName.set(name, w); ids.split(',').forEach(i => byId.set(+i, w));
 }
 for (const r of ROOM_ITEMS) STORIES[r.n] = MODES.map(([k]) => r.stories[k]);
 
 /* ───────── 설정 저장 ───────── */
 const KEY = 'babyeye.v8';
-const S = { name: '', age: 3, ready: false, sayName: true, limit: 20, day: '', used: 0, extra: 0, found: [], stars: 0, saved: 0, told: false };
+const S = { name: '', age: 3, ready: false, sayName: true, limit: 20, day: '', used: 0, extra: 0, found: [], stars: 0, saved: 0, told: false, rank: null, queue: [] };
 try {
   const o = JSON.parse(localStorage.getItem(KEY) || '{}');
-  for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = Array.isArray(S[k]) ? (Array.isArray(o[k]) ? o[k] : S[k]) : o[k];
+  if (o.rank && typeof o.rank === 'object' && !Array.isArray(o.rank)) S.rank = o.rank;
+  for (const k in S) if (k !== 'rank' && typeof o[k] === typeof S[k]) S[k] = Array.isArray(S[k]) ? (Array.isArray(o[k]) ? o[k] : S[k]) : o[k];
 } catch {}
 if (![3, 5, 7].includes(S.age)) S.age = 3;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -80,7 +84,7 @@ function loadDet() {
   if (DET.state === 'load' || DET.state === 'ready') return;
   DET.state = 'load'; DET.v = 0; DET.worker?.terminate();
   const fail = () => { DET.state = 'fail'; DET.wait?.(null); DET.wait = null; detNote(); };
-  try { DET.worker = new Worker('detector.js?v=3', { type: 'module' }); } catch { return fail(); }
+  try { DET.worker = new Worker('detector.js?v=4', { type: 'module' }); } catch { return fail(); }
   DET.worker.onerror = fail;
   DET.worker.onmessage = ({ data: d }) => {
     if (d.t === 'load') { DET.v = d.v; detNote(); }
@@ -175,7 +179,7 @@ async function record(btn, done) {
 
 /* ───────── 화면 이동 ───────── */
 let tab = '';
-const SCREENS = ['hello', 'find', 'dex', 'play', 'parent'];
+const SCREENS = ['hello', 'find', 'dex', 'play', 'rank', 'parent'];
 function go(name) {
   if (tab === 'find' && name !== 'find') leave();
   if (rec) rec.stop();
@@ -183,7 +187,7 @@ function go(name) {
   $('nav').hidden = name === 'hello' || name === 'parent';
   document.querySelectorAll('#nav button').forEach(b => b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('s-' + name).scrollTop = 0;
-  ({ hello, find: home, dex, play, parent })[name]();
+  ({ hello, find: home, dex, play, rank: rankPage, parent })[name]();
 }
 
 /* ───────── 첫 설정 ───────── */
@@ -338,6 +342,7 @@ function drawPins() {
 }
 function choose(o) {
   if (mode === 'live') {
+    o.sure = o.p >= SURE && o.hit > 3;
     hold(); // 멈춘 장면에서 자리를 한 번 더 맞춘다
     const my = loopId; detect(shot).then(list => { const d = (list || []).find(d => d.w === o.w && iou(d.b, o.b) > .1); if (d && my === loopId && sel === o) { o.b = d.b; drawPins(); if (!$('confirm').hidden) lift(o); } });
   }
@@ -351,7 +356,7 @@ function choose(o) {
 function lift(o) { const p = $('plate'), low = p.offsetTop + o.b[3] * p.clientHeight, lim = $('app').clientHeight - 210; p.style.transform = low > lim ? `translateY(${-Math.min(low - lim, Math.max(0, p.offsetTop + o.b[1] * p.clientHeight - 120))}px)` : ''; }
 function unchoose() { sel = null; $('confirm').hidden = true; $('plate').style.transform = ''; if (source === 'cam') { if (stream) live(); else { leave(); home(); } } else { $('again').hidden = false; drawPins(); } }
 function rename(o, q) {
-  V.say(q); const set = n => { o.n = n; o.w = byName.get(n) || null; capture(o); };
+  V.say(q); const set = n => { o.n = n; o.w = byName.get(n) || null; o.sure = false; capture(o); };
   const input = el('input', { maxLength: 12, placeholder: '이름 쓰기', autocomplete: 'off', 'aria-label': '사물 이름' });
   const form = el('form', { cls: 'write' }, input, el('button', { cls: 'mid', type: 'submit' }, '저장')); form.addEventListener('submit', e => { e.preventDefault(); const n = str(input.value, 12); if (n) set(n); else input.focus(); });
   $('confirm').hidden = false; $('again').hidden = true;
@@ -370,15 +375,16 @@ async function capture(o) {
   o.got = id; o.busy = false; said.set(o.n, Date.now());
   rollDay(); let done = false;
   if (w.tags.includes(mission().k) && !S.found.includes(id) && S.found.length < 3) { S.found.push(id); done = S.found.length === 3; if (done) S.stars++; save(); }
-  chime(YAY); $('confirm').hidden = true; openCard(c, { fresh: true, isNew: !old, done });
+  chime(YAY); $('confirm').hidden = true; const scored = source === 'cam' && o.sure && o.w && w.tier >= 0 && enqueue(w.key);
+  openCard(c, { fresh: true, isNew: !old, done, scored });
 }
 
 /* ───────── 사물 카드 ───────── */
-let cur = null, cView = 'say';
+let cur = null, cView = 'say', cScored = false;
 const pic = c => c.photo ? el('img', { cls: 'pic', src: photoUrl(c), alt: '', decoding: 'async' }) : el('span', { cls: 'pic', 'aria-hidden': 'true' }, c.name.slice(0, 1));
 const cardText = () => cView === 'say' ? cur.say : STORIES[cur.name]?.[MODES.findIndex(m => m[0] === cView)] || '';
 function openCard(c, o = {}) {
-  cur = c; cView = 'say'; drawCard(); if (!$('card').open) $('card').showModal(); $('card').scrollTop = 0;
+  cur = c; cView = 'say'; cScored = !!o.scored; drawCard(); if (!$('card').open) $('card').showModal(); $('card').scrollTop = 0;
   (async () => {
     if (o.fresh) {
       if (o.done) toast('오늘의 찾기 완성! 별을 받았어');
@@ -388,13 +394,18 @@ function openCard(c, o = {}) {
     if (cur === c && $('card').open && cView === 'say') speakCard();
   })();
 }
+// 희귀도 표시: 점수와 그 근거
+function rarity(c) {
+  const w = byName.get(c.name); if (!w || w.tier < 0) return null;
+  const [p, t] = TIERS[w.tier]; return el('button', { cls: 'rare t' + w.tier, on: () => toast(`실제 사진 자료에 자주 나오는 순서로 365가지 중 ${w.no}번째예요. 뒤로 갈수록 보기 드물어서 점수가 높아요.`) }, icon('star'), `${t} ${cScored ? '+' : ''}${p}점`);
+}
 const speakCard = () => cView === 'say' && cur.voice ? V.play(cur.voice) : V.say(cardText());
 function drawCard() {
   const c = cur;
   const voiceBtn = el('button', { cls: 'mid', id: 'cVoice', on: () => V.state === 'off' ? speakCard() : V.toggle() });
   const recBtn = el('button', { cls: 'mid', on: e => { const b = e.currentTarget; if (rec) return record(b); gate(() => record(b, blob => { const n = { ...cards.get(c.id) || c, voice: blob }; putCard(n); if (cur?.id === c.id) { cur = n; drawCard(); V.play(blob); } })); } }, icon('mic'), c.voice ? '다시 녹음' : '우리 목소리로');
   $('card').replaceChildren(el('div', { cls: 'in' },
-    el('div', { cls: 'hero' }, pic(c), el('div', {}, el('div', { cls: 'name', id: 'cName' }, c.name), c.eng && el('button', { cls: 'eng', 'aria-label': c.eng + ' 영어로 듣기', on: () => V.say(c.eng, 'en') }, icon('snd'), c.eng), c.warn && el('div', {}, el('span', { cls: 'tag' }, '어른과 함께'))),
+    el('div', { cls: 'hero' }, pic(c), el('div', {}, el('div', { cls: 'name', id: 'cName' }, c.name), c.eng && el('button', { cls: 'eng', 'aria-label': c.eng + ' 영어로 듣기', on: () => V.say(c.eng, 'en') }, icon('snd'), c.eng), c.warn && el('div', {}, el('span', { cls: 'tag' }, '어른과 함께')), rarity(c)),
       el('button', { cls: 'round', 'aria-label': '닫기', on: () => $('card').close() }, icon('x'))),
     STORIES[c.name] && el('div', { cls: 'seg' }, ...[['say', '설명'], ...MODES].map(([k, t]) => el('button', { 'aria-pressed': String(cView === k), 'data-view': k, on: () => view(k) }, t))),
     el('p', { id: 'cText', 'aria-live': 'polite' }, cardText()),
@@ -459,6 +470,111 @@ function finish() {
   V.say(line); quiz = null;
 }
 
+/* ───────── 랭킹: 보기 드문 것을 찾을수록 높은 점수 ───────── */
+// 점수는 서버 규칙(setup/rules-babyeye.json)이 다시 계산해 맞을 때만 받아 준다. 사진, 아이 이름, 위치는 보내지 않는다
+const FB = { key: 'AIzaSyCEfMYLyw6eaIIW65Rj3u5wmntSNLwzWg', db: 'https://fantastic-beasts-10d8f-default-rtdb.firebaseio.com/babyeye', id: 'https://identitytoolkit.googleapis.com/v1/accounts:signUp', tok: 'https://securetoken.googleapis.com/v1/token' };
+const NICK_A = '용감한 반짝이는 씩씩한 재빠른 포근한 다정한 호기심많은 노래하는 춤추는 졸린 배고픈 신나는 꼼꼼한 느긋한 똑똑한 엉뚱한 웃는 통통한 날쌘 조용한 상냥한 힘센 꿈꾸는 멋쟁이'.split(' ');
+const NICK_B = '다람쥐 고래 부엉이 토끼 거북이 펭귄 여우 코알라 사자 수달 고슴도치 나비 판다 오리 하마 기린 두더지 돌고래 강아지 고양이 너구리 참새 무당벌레 문어'.split(' ');
+const EPOCH = 313200000, SPAN = { w: 6048e5, s: 24192e5 }; // 월요일 0시(한국) 시작. w 한 주, s 4주 시즌
+const per = (t, n = 0) => t + (Math.floor((Date.now() - EPOCH) / SPAN[t]) + n);
+const left = t => { const ms = SPAN[t] - (Date.now() - EPOCH) % SPAN[t], d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5); return d ? `${d}일 남았어` : `${Math.max(1, h)}시간 남았어`; };
+const nick = x => (NICK_A[x.a] || '멋진') + ' ' + (NICK_B[x.b] || '친구');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let tok = '', tokTill = 0, sending = false, lastSend = 0, board = 'w', pageId = 0;
+
+async function call(url, opt = {}) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 12000);
+  try { const r = await fetch(url, { ...opt, signal: ac.signal, referrerPolicy: 'no-referrer', cache: 'no-store' }), j = await r.json().catch(() => null); if (!r.ok) throw { status: r.status, msg: String(j?.error?.message || j?.error || '') }; return j; }
+  catch (e) { throw e?.status ? e : { status: 0 }; } finally { clearTimeout(t); }
+}
+async function auth(fresh) {
+  if (tok && Date.now() < tokTill) return tok;
+  if (S.rank?.r) {
+    const j = await call(`${FB.tok}?key=${FB.key}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(S.rank.r) });
+    tok = j.id_token; tokTill = Date.now() + (j.expires_in - 120) * 1000; if (j.refresh_token !== S.rank.r) { S.rank.r = j.refresh_token; save(); } return tok;
+  }
+  if (!fresh) throw { status: 401 };
+  const j = await call(`${FB.id}?key=${FB.key}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"returnSecureToken":true}' });
+  tok = j.idToken; tokTill = Date.now() + (j.expiresIn - 120) * 1000; S.rank = { r: j.refreshToken, u: j.localId, a: fresh.a, b: fresh.b }; save(); return tok;
+}
+const db = async (path, q = '', opt) => call(`${FB.db}/${path}.json?auth=${await auth()}${q}`, opt);
+
+// 찾은 것은 줄을 세워 두고 하나씩 보낸다. 인터넷이 없으면 나중에 다시 보낸다
+function enqueue(k) {
+  if (!S.rank) return false; const w = per('w');
+  if (S.rank.w !== w) { S.rank.w = w; S.rank.done = []; } if (S.rank.done.includes(k)) return false;
+  S.rank.done.push(k); S.queue = S.queue.filter(x => x.w === w).slice(-100); S.queue.push({ k, w }); save(); flush(); return true;
+}
+async function flush() {
+  if (sending || !S.rank || !S.queue.length || !navigator.onLine) return; sending = true;
+  try {
+    while (S.rank && S.queue.length) {
+      const q = S.queue[0]; if (q.w !== per('w')) { S.queue.shift(); save(); continue; }
+      const gap = 9000 - (Date.now() - lastSend); if (gap > 0) await sleep(gap); if (!S.rank) break;
+      let ok = false;
+      for (let i = 0; i < 3 && !ok; i++) {
+        try { await report(q.k); ok = true; }
+        catch (e) { if (!e?.status || e.status >= 500 || e.status === 429) return; if (i < 2) await sleep(1500 + Math.random() * 1500); } // 동시에 찾은 친구가 있으면 수를 다시 읽는다
+      }
+      if (S.rank && S.queue[0] === q) { S.queue.shift(); save(); }
+      if (tab === 'rank' && !$('gate').open) rankPage();
+    }
+  } finally { sending = false; }
+}
+async function report(k) {
+  const w = per('w'), s = per('s'), u = S.rank.u, g = S.age, P = TIERS[[...byName.values()].find(x => x.key === k).tier][0];
+  const [mine, bw, bs, pop] = await Promise.all([db('finds/' + u), db(`board/${w}/${g}/${u}`), db(`board/${s}/${g}/${u}`), db(`pop/${s}/${k}`)]);
+  if (mine?.[w]?.[k]) return;
+  const fresh = !mine?.[s]?.[k], bonus = fresh ? pop == null ? 50 : pop < 10 ? 20 : 0 : 0, up = {};
+  for (const [p, old, on] of [[w, bw, true], [s, bs, fresh]]) if (on) { up[`board/${p}/${g}/${u}`] = { s: (old?.s || 0) + P + bonus, n: (old?.n || 0) + 1, a: S.rank.a, b: S.rank.b, k, at: { '.sv': 'timestamp' } }; up[`finds/${u}/${p}/${k}`] = true; }
+  if (fresh) up[`pop/${s}/${k}`] = (pop || 0) + 1;
+  await call(`${FB.db}.json?auth=${await auth()}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(up) }); lastSend = Date.now();
+  if (bonus && S.rank) { const n = [...byName.values()].find(x => x.key === k).name; toast(bonus === 50 ? `이번 시즌 ${josa(n, '을', '를')} 첫 번째로 찾았어! 보너스 +50점` : `${josa(n, '은', '는')} 아직 찾은 친구가 적어! 보너스 +20점`); }
+}
+const topOf = async (p, g) => Object.entries(await db(`board/${p}/${g}`, '&orderBy=%22s%22&limitToLast=50') || {}).filter(([, v]) => v && Number.isFinite(v.s)).map(([u, v]) => ({ u, s: v.s, n: v.n | 0, a: v.a, b: v.b, at: v.at })).sort((x, y) => y.s - x.s || x.at - y.at);
+const face = (x, i) => el('span', { cls: 'face f' + (i % 5), 'aria-hidden': 'true' }, (NICK_B[x.b] || '친').slice(0, 1));
+
+function rankPage() {
+  const id = ++pageId, box = $('rankBox'); if (!S.rank) return joinPage();
+  const body = el('div', { cls: 'rankBody' }, el('p', { cls: 'mid2' }, '순위를 불러오고 있어'));
+  const old = box.querySelector('.rankBody'), tabs = el('div', { cls: 'seg' }, ...[['w', '이번 주'], ['s', '4주 시즌']].map(([k, t]) => el('button', { 'aria-pressed': String(board === k), on: () => { board = k; rankPage(); } }, t)));
+  box.replaceChildren(el('header', { cls: 'top' }, el('h2', {}, '탐험가 랭킹'), el('b', { cls: 'left' }, left(board))), tabs, old && old.dataset.k === board ? old : body);
+  flush();
+  (async () => {
+    try {
+      const p = per(board), [list, me, pop, last] = await Promise.all([topOf(p, S.age), db(`board/${p}/${S.age}/${S.rank.u}`), db('pop/' + per('s')), topOf(per(board, -1), S.age).catch(() => [])]);
+      if (id !== pageId || tab !== 'rank') return; const i = list.findIndex(x => x.u === S.rank.u), up = i > 0 ? list[i - 1] : null, out = el('div', { cls: 'rankBody' }); out.dataset.k = board;
+      out.append(el('div', { cls: 'my' }, face(S.rank, 0), el('div', {}, el('b', {}, nick(S.rank)), el('span', {}, me ? i === 0 ? '지금 1등이야!' : up ? `앞 친구까지 ${Math.max(1, up.s - me.s)}점` : '50등 안까지 조금만 더!' : '첫 점수를 받아 볼까?')), el('strong', {}, (me?.s || 0) + '점')));
+      if (S.queue.length) out.append(el('p', { cls: 'mid2' }, `점수 ${S.queue.length}개를 보내는 중이야`));
+      if (list.length) out.append(el('ol', { cls: 'ranks' }, ...list.slice(0, 20).map((x, n) => el('li', { cls: (n < 3 ? 'top' + n : '') + (x.u === S.rank.u ? ' me' : '') }, el('i', {}, String(n + 1)), face(x, n), el('span', {}, nick(x), el('small', {}, `${x.n}개 찾음`)), el('b', {}, x.s + '점')))));
+      else out.append(el('p', { cls: 'mid2' }, '아직 아무도 없어. 첫 번째 탐험가가 되어 봐!'));
+      const seed = +per('w').slice(1), hunt = [...byName.values()].filter(w => w.tier >= 2 && ![3, 6].includes(CATS.indexOf(w.cat)) && !pop?.[w.key]).sort((x, y) => (x.no * 7919 + seed * 104729) % 1009 - (y.no * 7919 + seed * 104729) % 1009).slice(0, 3);
+      if (hunt.length) out.append(el('div', { cls: 'note' }, el('h3', {}, '아직 아무도 못 찾았어!'), el('div', { cls: 'wrap' }, ...hunt.map(w => el('span', { cls: 'rare t' + w.tier }, `${w.name} ${TIERS[w.tier][0] + 50}점`)))));
+      if (last.length) out.append(el('p', { cls: 'mid2' }, `지난 ${board === 'w' ? '주' : '시즌'} 1등은 ${nick(last[0])} (${last[0].s}점)`));
+      out.append(el('p', { cls: 'mid2' }, '카메라로 직접 찾은 것만 점수가 돼. 위험한 물건은 0점이야.')); box.querySelector('.rankBody').replaceWith(out);
+    } catch (e) { if (id === pageId && tab === 'rank') box.querySelector('.rankBody').replaceChildren(el('p', { cls: 'mid2' }, e?.status ? '랭킹을 아직 준비하고 있어. 조금 뒤에 다시 와 줘!' : '인터넷이 연결되면 순위가 보여.'), el('button', { cls: 'mid', on: rankPage }, '다시 불러오기')); }
+  })();
+}
+function joinPage() {
+  $('rankBox').replaceChildren(el('div', { cls: 'eyes', 'aria-hidden': 'true' }, el('i'), el('i')), el('h2', {}, '보기 드문 걸 찾아라!'),
+    el('p', {}, '보기 드문 사물이나 동물, 식물을 찾을수록 점수가 높아. 매주 월요일에 새로 시작해!'),
+    el('div', { cls: 'wrap steps' }, ...TIERS.map(([p, t], i) => el('span', { cls: 'rare t' + i }, `${t} ${p}점`))),
+    el('button', { cls: 'big', on: () => gate(pickNick, '랭킹에 참가하면 별명, 나이대, 찾은 사물 이름과 시각이 인터넷(구글 Firebase, 미국)에 저장되고 별명과 점수가 다른 참가자에게 보여요. 사진, 아이 이름, 위치는 보내지 않아요. 보호자 화면에서 언제든 그만두고 지울 수 있어요. 동의하시면 답을 써 주세요.') }, '보호자와 함께 참가하기'));
+}
+function pickNick() {
+  const x = { a: 0, b: 0 }, name = el('h2', { 'aria-live': 'polite' }), roll = () => { x.a = Math.random() * NICK_A.length | 0; x.b = Math.random() * NICK_B.length | 0; name.textContent = nick(x); }; roll();
+  const go2 = el('button', { cls: 'big', on: async () => { go2.disabled = true; try { await auth(x); await db('pts/k1'); rankPage(); } catch (e) { S.rank = null; tok = ''; save(); go2.disabled = false; toast(e?.status ? '랭킹을 아직 준비하고 있어요. 조금 뒤에 다시 해 주세요.' : '인터넷 연결을 확인해 주세요.'); } } }, '이 별명으로 시작');
+  $('rankBox').replaceChildren(el('p', { cls: 'mid2' }, '진짜 이름 대신 별명을 써요'), el('div', { cls: 'nick' }, name), el('button', { cls: 'mid', on: roll }, '다른 별명'), go2);
+}
+async function quitRank() {
+  const u = S.rank?.u; if (!u) return true;
+  try { const mine = await db('finds/' + u) || {}, up = {}; for (const p of Object.keys(mine)) { up[`finds/${u}/${p}`] = null; for (const [g] of AGES) up[`board/${p}/${g}/${u}`] = null; }
+    if (Object.keys(up).length) await call(`${FB.db}.json?auth=${await auth()}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(up) });
+    await call(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${FB.key}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: await auth() }) }).catch(() => {});
+    S.rank = null; S.queue = []; tok = ''; save(); return true; } catch { return false; }
+}
+addEventListener('online', flush);
+
 /* ───────── 보호자 확인 ───────── */
 let gateOk = 0;
 function gate(then, note, always = !!note) {
@@ -510,7 +626,7 @@ function parent() {
   const seg = (list, get, set) => { const box = el('div', { cls: 'seg' }), d = () => box.replaceChildren(...list.map(([v, t]) => el('button', { type: 'button', 'aria-pressed': String(get() === v), on: () => { set(v); save(); d(); } }, t))); d(); return box; };
   const name = el('input', { id: 'pName', maxLength: 10, value: S.name, autocomplete: 'off' }); name.oninput = () => { S.name = name.value.trim().slice(0, 10); save(); };
   const pr = el('button', { cls: 'mid', on: e => record(e.currentTarget, b => { praise = b; tx('kv', 'readwrite', s => s.put(b, 'praise')); parent(); V.play(b); }) }, icon('mic'), praise ? '다시 녹음' : '녹음하기');
-  $('parent').replaceChildren(
+  $('parent').replaceChildren(...[
     el('div', { cls: 'nums' }, el('div', {}, el('b', {}, String(all.length)), '모은 낱말'), el('div', {}, el('b', {}, String(wk.length)), '최근 7일'), el('div', {}, el('b', {}, String(S.stars)), '받은 별')),
     all.length ? el('div', { cls: 'set' }, el('h3', {}, '함께 이야기해 보세요'), el('p', {}, `요즘 "${top[0]}" 낱말을 가장 많이 찾았어요. 최근에 찾은 것: ${all.slice(0, 6).map(c => c.name).join(', ')}`)) : '',
     el('div', { cls: 'note' }, el('h3', {}, '모은 카드 지키기'), el('div', {}, !APP && IOS ? '사파리는 한동안 안 쓰면 모은 카드를 지울 수 있어요. 아래 "홈 화면에 앱으로 두기"를 꼭 해 주시고, 가끔 파일로 저장해 주세요.' : '카드는 이 휴대폰에만 있어요. 가끔 파일로 저장해 두면 휴대폰을 바꿔도 되살릴 수 있어요.'), el('div', { cls: 'two' }, el('button', { cls: 'mid', disabled: !all.length, on: backup }, '파일로 저장'), el('button', { cls: 'mid', on: () => $('restore').click() }, '되살리기'))),
@@ -519,16 +635,18 @@ function parent() {
     el('div', { cls: 'set' }, el('h3', {}, '나이'), seg(AGES, () => S.age, v => S.age = v)),
     el('div', { cls: 'set' }, el('h3', {}, '하루 사용 시간'), seg([[10, '10분'], [20, '20분'], [30, '30분'], [0, '제한 없음']], () => S.limit, v => S.limit = v)),
     el('div', { cls: 'set' }, el('h3', {}, '카메라에 보이는 이름'), seg([[true, '소리로 말해 주기'], [false, '누를 때만']], () => S.sayName, v => S.sayName = v)),
-    el('div', { cls: 'set' }, el('h3', {}, '개인정보'), el('p', {}, '카메라 영상과 사진은 이 휴대폰 안에서만 살펴보고 어디로도 보내지 않아요. 카드, 녹음한 목소리, 아이 이름도 이 휴대폰에만 저장돼요. 광고와 분석 도구, 회원가입이 없어요. 브라우저 기록을 지우면 함께 사라져요.'), el('a', { href: 'privacy.html' }, '개인정보 안내 자세히 보기'),
+    S.rank && el('div', { cls: 'set' }, el('h3', {}, '탐험가 랭킹'), el('p', {}, `"${nick(S.rank)}"(으)로 참가하고 있어요. 그만두면 인터넷에 저장된 점수와 찾은 기록을 지워요.`), el('button', { cls: 'text danger', on: () => gate(async () => { if (await quitRank()) { toast('랭킹 기록을 지웠어요.'); parent(); } else toast('인터넷이 연결된 곳에서 다시 해 주세요.'); }, '랭킹을 그만두고 인터넷에 있는 기록을 지워요.') }, '랭킹 그만두기')),
+    el('div', { cls: 'set' }, el('h3', {}, '개인정보'), el('p', {}, '카메라 영상과 사진은 이 휴대폰 안에서만 살펴보고 어디로도 보내지 않아요. 카드, 녹음한 목소리, 아이 이름도 이 휴대폰에만 저장돼요. 랭킹에 참가할 때만 별명과 찾은 사물 이름, 점수가 인터넷에 저장돼요. 광고와 분석 도구, 회원가입이 없어요. 브라우저 기록을 지우면 함께 사라져요.'), el('a', { href: 'privacy.html' }, '개인정보 안내 자세히 보기'),
       el('button', { cls: 'text danger', on: () => gate(wipe, `카드 ${all.length}개와 사진, 녹음, 설정을 모두 지워요. 되돌릴 수 없어요.`) }, '모든 기록 지우기')),
     el('div', { cls: 'set' }, el('h3', {}, '홈 화면에 앱으로 두기'), el('p', {}, installEvt ? '아이콘을 만들면 앱처럼 전체 화면으로 열리고 인터넷 없이도 돼요.' : IOS ? '사파리 아래쪽 공유 버튼 → "홈 화면에 추가"를 누르면 앱처럼 열려요.' : '브라우저 메뉴(점 세 개) → "홈 화면에 추가"를 누르면 앱처럼 열려요.'), installEvt && el('button', { cls: 'mid', on: async () => { const e = installEvt; installEvt = null; await e.prompt(); parent(); } }, '홈 화면에 추가'),
-      navigator.share && el('button', { cls: 'mid', on: () => navigator.share({ title: 'Baby Eye', url: location.href }).catch(() => {}) }, '다른 가족에게 보내기')));
+      navigator.share && el('button', { cls: 'mid', on: () => navigator.share({ title: 'Baby Eye', url: location.href }).catch(() => {}) }, '다른 가족에게 보내기'))].filter(Boolean));
 }
 async function wipe() {
+  if (!await quitRank()) { toast('랭킹 기록을 지우려면 인터넷이 필요해요. 연결한 뒤 다시 해 주세요.'); return; }
   [...cards.values()].forEach(c => { dropUrl(c.id); }); cards.clear(); praise = null;
   await Promise.all([tx('cards', 'readwrite', s => s.clear()), tx('kv', 'readwrite', s => s.clear())]);
   try { localStorage.removeItem(KEY); } catch {}
-  Object.assign(S, { name: '', age: 3, ready: false, sayName: true, limit: 20, day: today(), used: 0, extra: 0, found: [], stars: 0, saved: 0, told: false }); go('hello'); toast('모두 지웠어요.');
+  Object.assign(S, { name: '', age: 3, ready: false, sayName: true, limit: 20, day: today(), used: 0, extra: 0, found: [], stars: 0, saved: 0, told: false, rank: null, queue: [] }); go('hello'); toast('모두 지웠어요.');
 }
 
 /* ───────── 사용 시간 ───────── */
@@ -571,6 +689,6 @@ async function worker() {
   (await tx('cards', 'readonly', s => s.getAll()) || []).forEach(c => cards.set(c.id, c));
   praise = await tx('kv', 'readonly', s => s.get('praise')) || null;
   go(S.ready ? 'find' : 'hello');
-  await worker(); loadDet();
+  await worker(); loadDet(); flush();
 })();
 }

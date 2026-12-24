@@ -1,5 +1,5 @@
 // 오프라인 사용과 빠른 인식(여러 코어)을 위한 서비스워커. 이 폴더의 파일만 다룬다.
-const V = 'babyeye-3', SHELL = ['./', 'app.css?v=3', 'data.js?v=3', 'words.js?v=3', 'app.js?v=3', 'detector.js?v=3', 'manifest.webmanifest', 'icon-192.png?v=3', 'privacy.html'];
+const V = 'babyeye-4', SHELL = ['./', 'app.css?v=4', 'data.js?v=4', 'words.js?v=4', 'app.js?v=4', 'detector.js?v=4', 'manifest.webmanifest', 'icon-192.png?v=4', 'privacy.html'];
 const BIG = 'babyeye-model-1'; // 모델과 글꼴: 파일이 바뀔 때만 번호를 올린다
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('babyeye-') && x !== V && x !== BIG).map(x => caches.delete(x)))).then(() => self.clients.claim())); });

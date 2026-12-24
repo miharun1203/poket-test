@@ -1,0 +1,64 @@
+{
+  ".read": false,
+  ".write": false,
+  "pts": {
+    ".read": true
+  },
+  "pop": {
+    "$p": {
+      ".read": "auth != null",
+      "$k": {
+        ".write": "auth != null && newData.exists() && $p === ('s' + ((now - 313200000 - (now - 313200000) % 2419200000) / 2419200000))",
+        ".validate": "newData.val() === (data.exists() ? data.val() : 0) + 1 && root.child('babyeye/pts/' + $k).val() > 0 && !root.child('babyeye/finds/' + auth.uid + '/' + $p + '/' + $k).exists() && newData.parent().parent().parent().child('finds/' + auth.uid + '/' + $p + '/' + $k).exists()"
+      }
+    }
+  },
+  "finds": {
+    "$uid": {
+      ".read": "auth != null && auth.uid === $uid",
+      "$p": {
+        ".write": "auth != null && auth.uid === $uid && (!newData.exists() && !newData.parent().parent().parent().child('board/' + $p + '/3/' + $uid).exists() && !newData.parent().parent().parent().child('board/' + $p + '/5/' + $uid).exists() && !newData.parent().parent().parent().child('board/' + $p + '/7/' + $uid).exists())",
+        "$k": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && ($p === ('w' + ((now - 313200000 - (now - 313200000) % 604800000) / 604800000)) || $p === ('s' + ((now - 313200000 - (now - 313200000) % 2419200000) / 2419200000)))",
+          ".validate": "newData.val() === true && root.child('babyeye/pts/' + $k).val() > 0"
+        }
+      }
+    }
+  },
+  "board": {
+    "$p": {
+      "$g": {
+        ".read": "auth != null",
+        ".indexOn": [
+          "s"
+        ],
+        ".validate": "$g === '3' || $g === '5' || $g === '7'",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['s','n','a','b','k','at']) && ($p === ('w' + ((now - 313200000 - (now - 313200000) % 604800000) / 604800000)) || $p === ('s' + ((now - 313200000 - (now - 313200000) % 2419200000) / 2419200000))) && root.child('babyeye/pts/' + newData.child('k').val()).val() > 0 && !root.child('babyeye/finds/' + $uid + '/' + $p + '/' + newData.child('k').val()).exists() && newData.parent().parent().parent().parent().child('finds/' + $uid + '/' + $p + '/' + newData.child('k').val()).val() === true && newData.child('s').val() === (data.exists() ? data.child('s').val() : 0) + root.child('babyeye/pts/' + newData.child('k').val()).val() + (!root.child('babyeye/finds/' + $uid + '/' + ('s' + ((now - 313200000 - (now - 313200000) % 2419200000) / 2419200000)) + '/' + newData.child('k').val()).exists() ? (!root.child('babyeye/pop/' + ('s' + ((now - 313200000 - (now - 313200000) % 2419200000) / 2419200000)) + '/' + newData.child('k').val()).exists() ? 50 : (root.child('babyeye/pop/' + ('s' + ((now - 313200000 - (now - 313200000) % 2419200000) / 2419200000)) + '/' + newData.child('k').val()).val() < 10 ? 20 : 0)) : 0) && (!data.exists() || now - data.child('at').val() > 8000)",
+          "s": {
+            ".validate": "newData.isNumber()"
+          },
+          "n": {
+            ".validate": "newData.val() === (data.exists() ? data.val() : 0) + 1 && newData.val() <= 250"
+          },
+          "a": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 24 && newData.val() % 1 === 0"
+          },
+          "b": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 24 && newData.val() % 1 === 0"
+          },
+          "k": {
+            ".validate": "newData.isString()"
+          },
+          "at": {
+            ".validate": "newData.val() === now"
+          },
+          "$x": {
+            ".validate": false
+          }
+        }
+      }
+    }
+  }
+}
