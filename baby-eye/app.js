@@ -84,7 +84,7 @@ function loadDet() {
   if (DET.state === 'load' || DET.state === 'ready') return;
   DET.state = 'load'; DET.v = 0; DET.worker?.terminate(); DET.two = false;
   const fail = () => { DET.state = 'fail'; DET.wait?.(null); DET.wait = null; detNote(); };
-  try { DET.worker = new Worker('detector.js?v=5', { type: 'module' }); } catch { return fail(); }
+  try { DET.worker = new Worker('detector.js?v=6', { type: 'module' }); } catch { return fail(); }
   DET.worker.onerror = fail;
   DET.worker.onmessage = ({ data: d }) => {
     if (d.t === 'load') { DET.v = d.v; detNote(); }
@@ -267,7 +267,9 @@ const jump = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += M
 
 // 실시간 인식: 한 장이 끝나면 다음 장. 느린 휴대폰에서는 저절로 천천히 돌고, 1초에 7장을 넘지 않아 덜 뜨거워진다
 async function look(my) {
-  let none = 0, last = null;
+  let none = 0, last = null, eye = null;
+  // 인식과 따로 0.2초마다 장면만 살펴서, 확 바뀌면 이름표를 바로 지운다
+  const guard = setInterval(() => { if (my !== loopId) return clearInterval(guard); if (video.readyState < 2 || document.hidden) return; const t = look16(); if (eye && jump(eye, t)) { objs.forEach(unpin); objs = []; seenMid = null; } eye = t; }, 200);
   while (my === loopId && mode === 'live') {
     const t0 = performance.now();
     if (DET.state === 'ready' && video.readyState >= 2 && !document.hidden) {
@@ -373,7 +375,8 @@ async function startRoom() {
   } catch { toast('그림을 불러오지 못했어요.'); }
 }
 
-const firm = o => (o.c || 0) >= .7 || (o.mid && o.p >= .7) || (o.p >= SURE && (o.good || !DET.two || o.tries > 1)); // 소리로 말하고 점수를 줄 만큼 확실한가
+const ANIMAL = w => !!w && w.cat === '자연' && !['꽃', '화분'].includes(w.name); // 동물은 헷갈리기 쉬워 두 모델의 의견이 같아야 한다
+const firm = o => (o.c || 0) >= .7 || (o.mid && o.p >= .7) || (o.p >= SURE && (o.good || (!ANIMAL(o.w) && (!DET.two || o.tries > 0)))); // 소리로 말하고 점수를 줄 만큼 확실한가
 function unpin(o) { o.box?.remove(); o.pin?.remove(); }
 function drawPins() {
   const P = $('plate').clientWidth, Q = $('plate').clientHeight, off = $('plate').offsetTop, lim = $('app').clientHeight - 190 - off, used = [], host = $('pins');
