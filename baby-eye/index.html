@@ -6,24 +6,25 @@
 <title>Baby Eye</title>
 <meta name="description" content="비추면 이름과 이야기를 들려주는 우리 아이 사물 도감. 카메라 영상은 휴대폰 밖으로 나가지 않아요.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://fantastic-beasts-10d8f-default-rtdb.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#FFEBDA">
+<meta name="theme-color" content="#FFD6DF">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png?v=6">
-<link rel="apple-touch-icon" href="icon-192.png?v=6">
+<link rel="icon" href="icon-192.png?v=7">
+<link rel="apple-touch-icon" href="icon-192.png?v=7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Baby Eye">
 <link rel="preload" href="vendor/jua.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=6">
+<link rel="stylesheet" href="app.css?v=7">
 </head>
 <body>
 <div id="app">
 
   <section id="s-hello" class="screen" hidden>
-    <svg class="room" viewBox="0 30 400 330" preserveAspectRatio="xMidYMid slice" role="img" aria-label="시계, 전등, 책, 컵이 있는 노란 방"></svg>
+    <div class="sky"></div>
+    <div class="pal hi" data-pal="hi"></div>
     <form id="helloForm" class="panel" autocomplete="off">
       <h1>Baby Eye</h1>
-      <p>비추는 사물마다 이름표가 뜨고, 누르면 이야기를 들려줘요. <b>카메라 영상은 휴대폰 밖으로 나가지 않아요.</b></p>
+      <p>비추면 이름을, 누르면 이야기를 들려줘요.<br><b>카메라 영상은 휴대폰 밖으로 나가지 않아요.</b></p>
       <label for="kidName">아이 이름이나 별명 <small>(비워도 돼요)</small></label>
       <input id="kidName" maxlength="10">
       <fieldset><legend>나이</legend><div class="seg" id="helloAge"></div></fieldset>
@@ -34,16 +35,17 @@
   </section>
 
   <section id="s-find" class="screen" hidden>
+    <div class="sky"></div>
     <div id="home">
       <header class="top"><b class="logo">Baby Eye</b><button class="round" data-act="parents" aria-label="보호자 화면"><svg><use href="#i-user"/></svg></button></header>
-      <div class="eyes" aria-hidden="true"><i></i><i></i></div>
-      <h2 id="greet"></h2>
+      <h2 id="greet" class="bubble"></h2>
+      <button id="pal" class="pal hi" data-pal="hi" aria-label="복숭이와 인사하기"></button>
       <div id="mission"></div>
       <div class="actions">
-        <button class="big" data-act="camera"><svg><use href="#i-cam"/></svg>카메라로 찾기</button>
+        <button class="big" data-act="camera"><svg class="ic"><use href="#c-cam"/></svg>카메라로 찾기</button>
         <div class="two">
-          <button class="mid" data-act="photo"><svg><use href="#i-pic"/></svg>사진으로 찾기</button>
-          <button class="mid" data-act="room"><svg><use href="#i-room"/></svg>연습 방</button>
+          <button class="mid" data-act="photo"><svg class="ic"><use href="#c-pic"/></svg>사진</button>
+          <button class="mid" data-act="room"><svg class="ic"><use href="#c-room"/></svg>연습 방</button>
         </div>
         <div id="homeNote" role="status"></div>
         <button class="text" id="learn" data-act="learn" hidden></button>
@@ -55,14 +57,14 @@
       <div id="plate"><canvas id="shot"></canvas><div id="pins"></div></div>
       <div class="stageTop"><button class="round" data-act="leave" aria-label="나가기"><svg><use href="#i-x"/></svg></button><div id="hint" role="status" aria-live="polite"></div></div>
       <div id="dock">
-        <button id="eye" aria-label="이거 뭐야?"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" class="trk"/><circle cx="50" cy="50" r="46" class="prg" pathLength="100"/><circle cx="50" cy="50" r="38" fill="#fff"/><g class="iris"><circle cx="50" cy="50" r="22" fill="#6FAE86"/><circle cx="50" cy="50" r="11" fill="#4E3B31"/><circle cx="57" cy="43" r="5" fill="#fff"/></g><circle cx="50" cy="50" r="38" class="lid"/></svg></button>
+        <button id="eye" aria-label="이거 뭐야?"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" class="trk"/><circle cx="50" cy="50" r="46" class="prg" pathLength="100"/></svg><span class="pal face" data-pal="face"></span></button>
         <button class="mid" id="again" data-act="again" hidden>다른 곳 찾기</button>
-        <div id="confirm" hidden></div>
+        <div id="confirm" hidden></div><div class="pal peek" data-pal="yay"></div>
       </div>
     </div>
   </section>
 
-  <section id="s-dex" class="screen light" hidden>
+  <section id="s-dex" class="screen" hidden>
     <header class="top"><h2>내 도감</h2><b id="dexCount"></b></header>
     <div id="dexGoal"></div>
     <div class="chips" id="dexCats"></div>
@@ -79,13 +81,13 @@
   </section>
 
   <nav id="nav" hidden>
-    <button data-tab="find"><svg><use href="#i-eye"/></svg>찾기</button>
-    <button data-tab="dex"><svg><use href="#i-dex"/></svg>도감</button>
-    <button data-tab="play"><svg><use href="#i-play"/></svg>놀이</button>
-    <button data-tab="rank"><svg><use href="#i-cup"/></svg>랭킹</button>
+    <button data-tab="find"><svg class="ic"><use href="#n-find"/></svg>찾기</button>
+    <button data-tab="dex"><svg class="ic"><use href="#n-dex"/></svg>도감</button>
+    <button data-tab="play"><svg class="ic"><use href="#n-play"/></svg>놀이</button>
+    <button data-tab="rank"><svg class="ic"><use href="#n-rank"/></svg>랭킹</button>
   </nav>
 
-  <div id="rest" hidden><div class="eyes shut" aria-hidden="true"><i></i><i></i></div><h2>눈이 쉬는 시간이야</h2><p>오늘 정한 시간만큼 놀았어. 이제 진짜 눈으로 둘러보자!</p><button class="text" data-act="more">보호자: 10분 더 하기</button></div>
+  <div id="rest" hidden><div class="pal zzz" data-pal="zzz"></div><h2>눈이 쉬는 시간이야</h2><p>오늘 정한 시간만큼 놀았어. 이제 진짜 눈으로 둘러보자!</p><button class="text" data-act="more">보호자: 10분 더 하기</button></div>
 </div>
 
 <dialog id="card" aria-labelledby="cName"></dialog>
@@ -94,7 +96,15 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file" accept="image/*" hidden aria-label="사진 고르기">
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="gP" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#FFF0E2"/><stop offset=".5" stop-color="#FFC9B8"/><stop offset="1" stop-color="#FF93A4"/></radialGradient><radialGradient id="gP2" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#FFD9CB"/><stop offset="1" stop-color="#FF9DA9"/></radialGradient><radialGradient id="gL" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#BDF0CB"/><stop offset="1" stop-color="#5DBE8B"/></radialGradient><radialGradient id="gH" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#FFE9A6"/><stop offset="1" stop-color="#F3A93C"/></radialGradient><radialGradient id="gR" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#FF9FB1"/><stop offset="1" stop-color="#EE5A78"/></radialGradient><radialGradient id="gM" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#C4F2D8"/><stop offset="1" stop-color="#5CC493"/></radialGradient><radialGradient id="gV" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#E9DCFF"/><stop offset="1" stop-color="#A98AE6"/></radialGradient><linearGradient id="gS" x2="0" y2="1"><stop offset="0" stop-color="#FFC4D3"/><stop offset="0.45" stop-color="#FFE0D6"/><stop offset="0.75" stop-color="#FFF3D4"/></linearGradient><linearGradient id="gG" x2="0" y2="1"><stop offset="0" stop-color="#B5E9CB"/><stop offset="1" stop-color="#8FD9B2"/></linearGradient></defs></svg>
 <svg hidden>
+  <symbol id="c-cam" viewBox="0 0 32 32"><rect x="2" y="7" width="28" height="20" rx="7" fill="#fff"/><path d="M10 8l2-4h8l2 4z" fill="#fff"/><circle cx="16" cy="17" r="6.500" fill="#FFB3C2"/><circle cx="16" cy="17" r="3.500" fill="#5C3A46"/><circle cx="25.500" cy="12" r="1.500" fill="#FFCB5C"/></symbol>
+  <symbol id="c-pic" viewBox="0 0 32 32"><rect x="3" y="4" width="26" height="24" rx="7" fill="url(#gM)"/><circle cx="21" cy="12" r="3.500" fill="#FFF0B3"/><path d="M5 24l7-9 6 6 3-3 6 6a5 5 0 0 1-4 3H9a5 5 0 0 1-4-3z" fill="#fff"/></symbol>
+  <symbol id="c-room" viewBox="0 0 32 32"><path d="M3 16 16 4l13 12v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" fill="url(#gH)"/><path d="M2 17 16 4l14 13" stroke="#EE5A78" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="12" y="18" width="8" height="11" rx="4" fill="#fff"/></symbol>
+  <symbol id="n-find" viewBox="0 0 32 32"><rect x="20" y="19" width="6" height="13" rx="3" transform="rotate(-45 23 25)" fill="url(#gH)"/><circle cx="14" cy="14" r="11" fill="url(#gR)"/><circle cx="14" cy="14" r="7" fill="#fff"/><circle cx="14.500" cy="14" r="3.500" fill="#5C3A46"/><circle cx="16" cy="12.500" r="1.200" fill="#fff"/></symbol>
+  <symbol id="n-dex" viewBox="0 0 32 32"><rect x="4" y="3" width="24" height="26" rx="6" fill="url(#gH)"/><rect x="9" y="3" width="19" height="26" rx="6" fill="#FFF3CF"/><path d="M18.500 10l2 4 4.500.6-3.200 3.100.8 4.500-4.100-2.200-4 2.200.7-4.500-3.200-3.100 4.500-.6z" fill="#EE5A78" stroke="#EE5A78" stroke-linejoin="round"/></symbol>
+  <symbol id="n-play" viewBox="0 0 32 32"><rect x="3" y="15" width="14" height="14" rx="4" fill="url(#gM)"/><circle cx="23" cy="22" r="7" fill="url(#gR)"/><path d="M16 2.500 23.500 14h-15z" fill="url(#gH)" stroke="#F6BC5A" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="n-rank" viewBox="0 0 32 32"><path d="M7 7H3v2a6 6 0 0 0 6 6M25 7h4v2a6 6 0 0 1-6 6" stroke="#F3A93C" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M7 4h18v9a9 9 0 0 1-18 0z" fill="url(#gH)"/><rect x="14" y="20" width="4" height="5" fill="#F3A93C"/><rect x="9" y="24" width="14" height="5" rx="2.500" fill="url(#gV)"/><circle cx="16" cy="11" r="3.500" fill="#fff"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M17 9.500a2.500 2.500 0 1 0 0-5M18.500 20c0-2-.3-3.500-1-5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
   <symbol id="i-ok" viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></symbol>
@@ -110,9 +120,9 @@
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.700 5.800 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3.100 1.200-6.200L3 9.600l6.300-.8z"/></symbol>
 </svg>
-<script src="data.js?v=6"></script>
-<script src="words.js?v=6"></script>
-<script src="check.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="data.js?v=7"></script>
+<script src="words.js?v=7"></script>
+<script src="check.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

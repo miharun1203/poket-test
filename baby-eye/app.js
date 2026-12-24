@@ -18,6 +18,8 @@ const icon = name => {
   const u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
   u.setAttribute('href', '#i-' + name); s.append(u); return s;
 };
+// 그림은 앱에 든 상수(PEACH, FACE)만 넣는다
+const pal = mood => { const n = el('div', { cls: 'pal ' + mood }); n.innerHTML = PEACH(mood); return n; };
 const batchim = w => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return c >= 0 && c < 11172 && c % 28 > 0; };
 const josa = (w, a, b) => w + (batchim(w) ? a : b);
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
@@ -84,7 +86,7 @@ function loadDet() {
   if (DET.state === 'load' || DET.state === 'ready') return;
   DET.state = 'load'; DET.v = 0; DET.worker?.terminate(); DET.two = false;
   const fail = () => { DET.state = 'fail'; DET.wait?.(null); DET.wait = null; detNote(); };
-  try { DET.worker = new Worker('detector.js?v=6', { type: 'module' }); } catch { return fail(); }
+  try { DET.worker = new Worker('detector.js?v=7', { type: 'module' }); } catch { return fail(); }
   DET.worker.onerror = fail;
   DET.worker.onmessage = ({ data: d }) => {
     if (d.t === 'load') { DET.v = d.v; detNote(); }
@@ -481,7 +483,8 @@ function dex() {
   $('dexCount').textContent = all.length + '개';
   $('dexGoal').replaceChildren(all.length ? `${goal}개까지 ${goal - all.length}개 남았어` : '', all.length ? el('div', { cls: 'bar' }, el('i', { style: `width:${all.length / goal * 100}%` })) : '');
   $('dexCats').replaceChildren(...(all.length ? ['모두', ...CATS.filter(c => have.has(c))].map(c => el('button', { 'aria-pressed': String(c === cat), on: () => { cat = c; shown = 60; dex(); } }, c)) : []));
-  $('dexGrid').replaceChildren(...(all.length ? list.slice(0, shown).map(c => el('button', { cls: 'tile', on: () => openCard(c) }, pic(c), el('span', { cls: 'name' }, c.name))) : [el('div', { cls: 'empty' }, el('h3', {}, '아직 비어 있어. 첫 번째 친구를 찾으러 가자!'), el('button', { cls: 'big', on: () => { go('find'); startRoom(); } }, '연습 방에서 찾기'))]),
+  $('dexGrid').replaceChildren(...(all.length ? list.slice(0, shown).map(c => el('button', { cls: 'tile', on: () => openCard(c) }, pic(c), el('span', { cls: 'name' }, c.name))) : [el('div', { cls: 'empty' }, pal('hi'), el('h3', {}, '아직 비어 있어. 첫 번째 친구를 찾으러 가자!'), el('button', { cls: 'big', on: () => { go('find'); startRoom(); } }, '연습 방에서 찾기'))]),
+    ...(all.length && cat === '모두' && all.length <= shown ? Array.from({ length: Math.min(goal - all.length, 9) }, () => el('span', { cls: 'slot', 'aria-hidden': 'true' }, '?')) : []),
     ...(list.length > shown ? [el('button', { cls: 'mid', style: 'grid-column:1/-1', on: () => { shown += 60; dex(); } }, '더 보기')] : []));
 }
 
@@ -496,7 +499,7 @@ async function pool() {
 }
 function play() {
   quiz = null;
-  $('play').replaceChildren(el('div', { cls: 'eyes', 'aria-hidden': 'true' }, el('i'), el('i')), el('h2', {}, '어디 있을까?'), el('p', {}, '이름을 듣고 사진을 찾아봐. 도감에 모은 사진이 문제로 나와.'), el('div', { cls: 'actions' }, el('button', { cls: 'big', on: startQuiz }, '놀이 시작')));
+  $('play').replaceChildren(pal('hi'), el('h2', {}, '어디 있을까?'), el('p', {}, '이름을 듣고 사진을 찾아봐. 도감에 모은 사진이 문제로 나와.'), el('div', { cls: 'actions' }, el('button', { cls: 'big', on: startQuiz }, '놀이 시작')));
 }
 async function startQuiz() {
   let p; try { p = await pool(); } catch { toast('놀이를 준비하지 못했어요.'); return; }
@@ -518,7 +521,7 @@ function ask() {
 }
 function finish() {
   const n = quiz.order.length, line = '다 찾았어! 정말 멋져!'; S.stars++; save(); chime(YAY);
-  $('play').replaceChildren(el('div', { cls: 'eyes', 'aria-hidden': 'true' }, el('i'), el('i')), el('h2', {}, line), stars(n, n), el('p', {}, `한 번에 찾은 그림은 ${quiz.first}개야.`), el('div', { cls: 'actions' }, el('button', { cls: 'big', on: startQuiz }, '한 번 더'), el('button', { cls: 'mid', on: () => go('find') }, '새 친구 찾으러 가기')));
+  $('play').replaceChildren(pal('yay'), el('h2', {}, line), stars(n, n), el('p', {}, `한 번에 찾은 그림은 ${quiz.first}개야.`), el('div', { cls: 'actions' }, el('button', { cls: 'big', on: startQuiz }, '한 번 더'), el('button', { cls: 'mid', on: () => go('find') }, '새 친구 찾으러 가기')));
   V.say(line); quiz = null;
 }
 
@@ -584,7 +587,7 @@ async function report(k) {
   if (bonus && S.rank) { const n = [...byName.values()].find(x => x.key === k).name; toast(bonus === 50 ? `이번 시즌 ${josa(n, '을', '를')} 첫 번째로 찾았어! 보너스 +50점` : `${josa(n, '은', '는')} 아직 찾은 친구가 적어! 보너스 +20점`); }
 }
 const topOf = async (p, g) => Object.entries(await db(`board/${p}/${g}`, '&orderBy=%22s%22&limitToLast=50') || {}).filter(([, v]) => v && Number.isFinite(v.s)).map(([u, v]) => ({ u, s: v.s, n: v.n | 0, a: v.a, b: v.b, at: v.at })).sort((x, y) => y.s - x.s || x.at - y.at);
-const face = (x, i) => el('span', { cls: 'face f' + (i % 5), 'aria-hidden': 'true' }, (NICK_B[x.b] || '친').slice(0, 1));
+const face = x => { const n = el('span', { cls: 'face', 'aria-hidden': 'true' }); n.innerHTML = FACE((x.b | 0) + (x.a | 0) * 5); return n; };
 
 function rankPage() {
   const id = ++pageId, box = $('rankBox'); if (!S.rank) return joinPage();
@@ -596,10 +599,11 @@ function rankPage() {
     try {
       const p = per(board), [list, me, pop, last] = await Promise.all([topOf(p, S.age), db(`board/${p}/${S.age}/${S.rank.u}`), db('pop/' + per('s')), topOf(per(board, -1), S.age).catch(() => [])]);
       if (id !== pageId || tab !== 'rank') return; const i = list.findIndex(x => x.u === S.rank.u), up = i > 0 ? list[i - 1] : null, out = el('div', { cls: 'rankBody' }); out.dataset.k = board;
-      out.append(el('div', { cls: 'my' }, face(S.rank, 0), el('div', {}, el('b', {}, nick(S.rank)), el('span', {}, me ? i === 0 ? '지금 1등이야!' : up ? `앞 친구까지 ${Math.max(1, up.s - me.s)}점` : '50등 안까지 조금만 더!' : '첫 점수를 받아 볼까?')), el('strong', {}, (me?.s || 0) + '점')));
+      out.append(el('div', { cls: 'my' }, face(S.rank), el('div', {}, el('b', {}, nick(S.rank)), el('span', {}, me ? i === 0 ? '지금 1등이야!' : up ? `앞 친구까지 ${Math.max(1, up.s - me.s)}점` : '50등 안까지 조금만 더!' : '첫 점수를 받아 볼까?')), el('strong', {}, (me?.s || 0) + '점')));
       if (S.queue.length) out.append(el('p', { cls: 'mid2' }, `점수 ${S.queue.length}개를 보내는 중이야`));
-      if (list.length) out.append(el('ol', { cls: 'ranks' }, ...list.slice(0, 20).map((x, n) => el('li', { cls: (n < 3 ? 'top' + n : '') + (x.u === S.rank.u ? ' me' : '') }, el('i', {}, String(n + 1)), face(x, n), el('span', {}, nick(x), el('small', {}, `${x.n}개 찾음`)), el('b', {}, x.s + '점')))));
-      else out.append(el('p', { cls: 'mid2' }, '아직 아무도 없어. 첫 번째 탐험가가 되어 봐!'));
+      if (list.length) out.append(el('div', { cls: 'podium' }, ...[1, 0, 2].filter(n => list[n]).map(n => el('div', { cls: 'p' + n }, face(list[n]), el('b', {}, nick(list[n])), el('i', {}, el('strong', {}, String(n + 1)), list[n].s + '점')))));
+      if (list.length > 3) out.append(el('ol', { cls: 'ranks' }, ...list.slice(3, 20).map((x, m) => [x, m + 3]).map(([x, n]) => el('li', { cls: x.u === S.rank.u ? 'me' : '' }, el('i', {}, String(n + 1)), face(x), el('span', {}, nick(x), el('small', {}, `${x.n}개 찾음`)), el('b', {}, x.s + '점')))));
+      if (!list.length) out.append(el('p', { cls: 'mid2' }, '아직 아무도 없어. 첫 번째 탐험가가 되어 봐!'));
       const seed = +per('w').slice(1), hunt = [...byName.values()].filter(w => w.tier >= 2 && ![3, 6].includes(CATS.indexOf(w.cat)) && !pop?.[w.key]).sort((x, y) => (x.no * 7919 + seed * 104729) % 1009 - (y.no * 7919 + seed * 104729) % 1009).slice(0, 3);
       if (hunt.length) out.append(el('div', { cls: 'note' }, el('h3', {}, '아직 아무도 못 찾았어!'), el('div', { cls: 'wrap' }, ...hunt.map(w => el('span', { cls: 'rare t' + w.tier }, `${w.name} ${TIERS[w.tier][0] + 50}점`)))));
       if (last.length) out.append(el('p', { cls: 'mid2' }, `지난 ${board === 'w' ? '주' : '시즌'} 1등은 ${nick(last[0])} (${last[0].s}점)`));
@@ -608,15 +612,15 @@ function rankPage() {
   })();
 }
 function joinPage() {
-  $('rankBox').replaceChildren(el('div', { cls: 'eyes', 'aria-hidden': 'true' }, el('i'), el('i')), el('h2', {}, '보기 드문 걸 찾아라!'),
+  $('rankBox').replaceChildren(pal('hi'), el('h2', {}, '보기 드문 걸 찾아라!'),
     el('p', {}, '보기 드문 사물이나 동물, 식물을 찾을수록 점수가 높아. 매주 월요일에 새로 시작해!'),
     el('div', { cls: 'wrap steps' }, ...TIERS.map(([p, t], i) => el('span', { cls: 'rare t' + i }, `${t} ${p}점`))),
     el('button', { cls: 'big', on: () => gate(pickNick, '랭킹에 참가하면 별명, 나이대, 찾은 사물 이름과 시각이 인터넷(구글 Firebase, 미국)에 저장되고 별명과 점수가 다른 참가자에게 보여요. 사진, 아이 이름, 위치는 보내지 않아요. 보호자 화면에서 언제든 그만두고 지울 수 있어요. 동의하시면 답을 써 주세요.') }, '보호자와 함께 참가하기'));
 }
 function pickNick() {
-  const x = { a: 0, b: 0 }, name = el('h2', { 'aria-live': 'polite' }), roll = () => { x.a = Math.random() * NICK_A.length | 0; x.b = Math.random() * NICK_B.length | 0; name.textContent = nick(x); }; roll();
+  const x = { a: 0, b: 0 }, name = el('h2', { 'aria-live': 'polite' }), look = el('div'), roll = () => { x.a = Math.random() * NICK_A.length | 0; x.b = Math.random() * NICK_B.length | 0; name.textContent = nick(x); look.replaceChildren(face(x)); }; roll();
   const go2 = el('button', { cls: 'big', on: async () => { go2.disabled = true; try { await auth(x); await db('pts/k1'); rankPage(); } catch (e) { S.rank = null; tok = ''; save(); go2.disabled = false; toast(e?.status ? '랭킹을 아직 준비하고 있어요. 조금 뒤에 다시 해 주세요.' : '인터넷 연결을 확인해 주세요.'); } } }, '이 별명으로 시작');
-  $('rankBox').replaceChildren(el('p', { cls: 'mid2' }, '진짜 이름 대신 별명을 써요'), el('div', { cls: 'nick' }, name), el('button', { cls: 'mid', on: roll }, '다른 별명'), go2);
+  $('rankBox').replaceChildren(el('p', { cls: 'mid2' }, '진짜 이름 대신 별명을 써요'), el('div', { cls: 'nick' }, look, name), el('button', { cls: 'mid', on: roll }, '다른 별명'), go2);
 }
 async function quitRank() {
   const u = S.rank?.u; if (!u) return true;
@@ -646,8 +650,8 @@ async function handOut(blob, name) {
 }
 async function sendCard(c) {
   const cv = el('canvas', { width: 1080, height: 1350 }), g = cv.getContext('2d'), bmp = await createImageBitmap(c.photo);
-  g.fillStyle = '#FFEBDA'; g.fillRect(0, 0, 1080, 1350); g.save(); g.beginPath(); g.roundRect(120, 110, 840, 840, 120); g.clip(); g.drawImage(bmp, 120, 110, 840, 840); g.restore(); bmp.close();
-  g.fillStyle = '#4E3B31'; g.textAlign = 'center'; g.font = '110px Jua, sans-serif'; g.fillText(c.name, 540, 1100, 900); g.font = '52px Jua, sans-serif'; g.fillText((S.name ? josa(S.name, '이가', '가') : '우리 아이가') + ' 찾았어요!', 540, 1200, 900); g.fillStyle = '#A8482B'; g.fillText('Baby Eye', 540, 1290);
+  g.fillStyle = '#FFE1E7'; g.fillRect(0, 0, 1080, 1350); g.save(); g.beginPath(); g.roundRect(120, 110, 840, 840, 120); g.clip(); g.drawImage(bmp, 120, 110, 840, 840); g.restore(); bmp.close();
+  g.fillStyle = '#5C3A46'; g.textAlign = 'center'; g.font = '110px Jua, sans-serif'; g.fillText(c.name, 540, 1100, 900); g.font = '52px Jua, sans-serif'; g.fillText((S.name ? josa(S.name, '이가', '가') : '우리 아이가') + ' 찾았어요!', 540, 1200, 900); g.fillStyle = '#B83A58'; g.fillText('Baby Eye', 540, 1290);
   await handOut(await new Promise(r => cv.toBlob(r, 'image/jpeg', .9)), 'baby-eye-card.jpg');
 }
 // 저장 파일: 사진과 녹음까지 한 파일에 담는다. 되살릴 때는 모르는 형식을 모두 버린다
@@ -724,7 +728,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { V.s
 addEventListener('pagehide', () => { stopCam(); V.stop(); });
 
 /* ───────── 시작 ───────── */
-document.querySelector('.room').innerHTML = ROOM_SVG; // 고정 그림(앱에 든 상수)만 넣는다
+document.querySelectorAll('.sky').forEach(n => n.innerHTML = SCENE); document.querySelectorAll('[data-pal]').forEach(n => n.innerHTML = PEACH(n.dataset.pal)); // 앱에 든 상수만 넣는다
+let laugh = 0; $('pal').onclick = () => { const p = $('pal'); clearTimeout(laugh); p.innerHTML = PEACH('yay'); p.classList.remove('hop'); void p.offsetWidth; p.classList.add('hop'); chime([784, 988, 1175]); V.say(['까르르!', '간지러워!', '같이 놀자!'][Math.random() * 3 | 0]); laugh = setTimeout(() => { p.innerHTML = PEACH('hi'); p.classList.remove('hop'); }, 1500); };
 if ('speechSynthesis' in window) speechSynthesis.getVoices(); // 목소리 목록을 미리 불러 둔다
 // 서비스워커를 먼저 켜고 한 번 새로 열면, 모델이 저장되고 여러 코어로 빨라진다. 이미 누르기 시작했으면 다음에 한다
 let touched = false; addEventListener('pointerdown', () => touched = true, { once: true });

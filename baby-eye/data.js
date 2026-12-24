@@ -63,18 +63,43 @@ const ROOM_ITEMS = [
       dream: '공이 너무 높이 튀어서 구름 위에 앉았어. "여기 폭신폭신해!" 구름 친구들과 통통 뛰놀았더니 하늘에서 통통 비가 내렸대.' } }
 ];
 
+// 복숭이: 이 앱의 마스코트. mood = hi(돋보기), yay(만세), zzz(잠), face(얼굴만)
+const PEACH = mood => {
+  const eye = x => mood === 'zzz' ? `<path d="M${x - 15} 134q15 13 30 0" class="ln"/>` : mood === 'yay' ? `<path d="M${x - 15} 140q15-20 30 0" class="ln"/>` :
+    `<g class="eye"><ellipse cx="${x}" cy="132" rx="17" ry="21" fill="#4A2B36"/><g class="glint"><circle cx="${x + 6}" cy="123" r="7" fill="#fff"/><circle cx="${x - 6}" cy="141" r="3.500" fill="#fff"/></g></g>`;
+  const mouth = mood === 'zzz' ? '<path d="M113 160q7 6 14 0" class="ln thin"/>' : '<path d="M106 156q14 5 28 0q-2 20-14 20t-14-20z" fill="#C2405F"/><path d="M112 169q8-6 16 0q-3 7-8 7t-8-7z" fill="#FF9DB0"/>';
+  const arms = mood === 'face' ? '' : mood === 'yay' ? '<ellipse cx="24" cy="92" rx="15" ry="23" transform="rotate(-32 24 92)" fill="url(#gP2)"/><ellipse cx="216" cy="92" rx="15" ry="23" transform="rotate(32 216 92)" fill="url(#gP2)"/>' : '<ellipse cx="26" cy="166" rx="15" ry="22" transform="rotate(24 26 166)" fill="url(#gP2)"/>';
+  // 돋보기 너머로 한쪽 눈이 커다랗게 보인다
+  const glass = mood === 'hi' ? `<g class="glass"><rect x="190" y="160" width="16" height="52" rx="8" transform="rotate(-36 198 186)" fill="url(#gH)"/><circle cx="166" cy="134" r="38" fill="#FFF7F2"/><g class="eye"><ellipse cx="164" cy="136" rx="24" ry="28" fill="#4A2B36"/><g class="glint"><circle cx="172" cy="124" r="10" fill="#fff"/><circle cx="156" cy="149" r="5" fill="#fff"/></g></g><circle cx="166" cy="134" r="38" fill="none" stroke="url(#gH)" stroke-width="11"/><path d="M143 122q6-14 20-16" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/><ellipse cx="212" cy="196" rx="18" ry="15" fill="url(#gP2)"/></g>` : '';
+  return `<svg viewBox="0 0 240 256" aria-hidden="true">${mood === 'face' ? '' : '<ellipse cx="120" cy="244" rx="78" ry="10" fill="#5C3A46" opacity=".13"/><ellipse cx="86" cy="233" rx="23" ry="14" fill="url(#gP2)"/><ellipse cx="154" cy="233" rx="23" ry="14" fill="url(#gP2)"/>'}<g class="body">${mood === 'yay' ? arms : ''}
+<path d="M120 50q-4-20 6-34" stroke="#A9745C" stroke-width="9" stroke-linecap="round" fill="none"/><path d="M124 40C130 8 172 2 196 18 184 46 148 56 124 40z" fill="url(#gL)"/><path d="M118 42C108 18 76 14 58 28 70 50 98 56 118 42z" fill="url(#gL)"/><path d="M134 34q22-14 46-14" stroke="#fff" stroke-width="4" opacity=".55" stroke-linecap="round" fill="none"/>
+<path d="M120 56C148 24 224 42 222 130 220 200 172 236 120 236S20 200 18 130C16 42 92 24 120 56z" fill="url(#gP)"/><path d="M120 56c10 16 13 30 9 48" stroke="#F58C9A" stroke-width="5" stroke-linecap="round" fill="none" opacity=".55"/><ellipse cx="66" cy="82" rx="26" ry="15" transform="rotate(-34 66 82)" fill="#fff" opacity=".6"/>
+<ellipse cx="54" cy="160" rx="19" ry="12" fill="#FF7F96" opacity=".5"/><ellipse cx="186" cy="160" rx="19" ry="12" fill="#FF7F96" opacity=".5"/>${eye(78)}${mood === 'hi' ? '' : eye(158)}${mouth}${mood === 'yay' ? '' : arms}${glass}</g></svg>`;
+};
+// 풀밭과 솜사탕 하늘 (dark: 밤)
+const cloud = (x, y, s, c = '') => `<g class="cloud ${c}"><path transform="translate(${x} ${y}) scale(${s})" d="M22 60a22 22 0 0 1 2-44 34 34 0 0 1 64-6 27 27 0 0 1 38 22 15 15 0 0 1-2 28z" fill="#fff"/></g>`;
+const bloom = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})">${[0, 72, 144, 216, 288].map(a => `<circle cx="0" cy="-8" r="7" transform="rotate(${a})" fill="${c}"/>`).join('')}<circle r="5.500" fill="#FFE08A"/></g>`;
+const SCENE = `<svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="400" height="800" fill="url(#gS)"/><circle cx="318" cy="128" r="46" fill="#FFF6D6"/><circle cx="318" cy="128" r="66" fill="#FFF6D6" opacity=".4"/>
+${cloud(-14, 96, 1.050)}${cloud(238, 190, .9, 'slow')}${cloud(34, 262, .55, 'slow')}
+<path d="M0 470c70-62 150-56 214-14s130 34 186-22v366H0z" fill="#D3F2DF"/><path d="M0 548c88-52 176-46 250-14 60 26 104 16 150-14v280H0z" fill="url(#gG)"/>
+${bloom(38, 566, 1.200, '#FFB3C4')}${bloom(366, 556, 1.300, '#fff')}${bloom(330, 584, .8, '#FFD0A8')}${bloom(74, 596, .8, '#fff')}</svg>`;
+// 랭킹 얼굴: 색 6가지 × 귀 4가지
+const FACE_C = [['#FFD7A8', '#F5A860'], ['#BFEBD3', '#6CC79A'], ['#FFC1CE', '#F47F97'], ['#E2D2FF', '#AE8FE8'], ['#FFE79B', '#EFBE3F'], ['#E9CDBB', '#BD8F75']];
+const FACE = n => { const [a, b] = FACE_C[n % 6], k = n % 4, ear = [`<circle cx="24" cy="24" r="14" fill="${b}"/><circle cx="76" cy="24" r="14" fill="${b}"/>`, `<path d="M14 38 18 6 44 22zM86 38 82 6 56 22z" fill="${b}" stroke="${b}" stroke-width="5" stroke-linejoin="round"/>`, `<ellipse cx="34" cy="16" rx="9" ry="21" fill="${b}"/><ellipse cx="66" cy="16" rx="9" ry="21" fill="${b}"/>`, `<path d="M50 20C52 2 72 0 82 8 76 24 62 28 50 20zM48 20C44 8 30 6 22 12 28 24 40 26 48 20z" fill="#7CCB9F"/>`][k];
+  return `<svg viewBox="-4 -8 108 112" aria-hidden="true">${ear}<circle cx="50" cy="58" r="41" fill="${a}"/><ellipse cx="34" cy="38" rx="10" ry="6" transform="rotate(-30 34 38)" fill="#fff" opacity=".6"/><ellipse cx="35" cy="58" rx="6" ry="7.500" fill="#4A2B36"/><ellipse cx="65" cy="58" rx="6" ry="7.500" fill="#4A2B36"/><circle cx="37" cy="55" r="2.500" fill="#fff"/><circle cx="67" cy="55" r="2.500" fill="#fff"/><circle cx="24" cy="70" r="6" fill="${b}" opacity=".6"/><circle cx="76" cy="70" r="6" fill="${b}" opacity=".6"/><path d="M43 70q7 7 14 0" stroke="#4A2B36" stroke-width="3.500" stroke-linecap="round" fill="none"/></svg>`; };
+
 const ROOM_SVG = `
-<rect width="400" height="372" fill="#FFE4AE"/>
-<path d="M0 0h400v18H0z" fill="#FFD694"/>
-<rect y="372" width="400" height="128" fill="#F6C3A0"/><rect y="364" width="400" height="12" fill="#fff"/>
+<rect width="400" height="372" fill="#FFF1CC"/>
+<path d="M0 0h400v18H0z" fill="#FFE9B8"/>
+<rect y="372" width="400" height="128" fill="#FFC9C2"/><rect y="364" width="400" height="12" fill="#fff"/>
 <rect x="196" y="146" width="160" height="116" rx="10" fill="#fff"/><rect x="206" y="156" width="140" height="96" rx="4" fill="#DDF1E4"/>
-<path d="M206 230q34-34 72-8t68-10v36a4 4 0 0 1-4 4H210a4 4 0 0 1-4-4z" fill="#8FC3A3"/><circle cx="238" cy="184" r="13" fill="#fff"/><circle cx="253" cy="188" r="10" fill="#fff"/><path d="M273 156h6v96h-6z" fill="#fff"/>
-<ellipse cx="200" cy="452" rx="176" ry="38" fill="#8FC3A3"/><ellipse cx="200" cy="452" rx="150" ry="29" fill="#B9DCC6"/>
-<path d="M300 0v52" stroke="#7A5B4A" stroke-width="4"/><path d="M256 104q4-54 44-54t44 54z" fill="#7A5B4A"/><path d="M282 104h36a18 18 0 0 1-36 0z" fill="#FFF6C9"/>
-<circle cx="90" cy="90" r="38" fill="#7A5B4A"/><circle cx="90" cy="90" r="31" fill="#fff"/><path d="M90 90V68M90 90l15 9" stroke="#7A5B4A" stroke-width="5" stroke-linecap="round"/><circle cx="90" cy="90" r="4" fill="#F4876B"/>
-<rect x="34" y="216" width="140" height="10" rx="5" fill="#fff"/><rect x="54" y="160" width="20" height="56" rx="3" fill="#8FC3A3"/><rect x="76" y="168" width="16" height="48" rx="3" fill="#F4876B"/><rect x="94" y="156" width="22" height="60" rx="3" fill="#7A5B4A"/><path d="M121 170l15-5 14 47-15 4z" fill="#8FC3A3"/><path d="M58 170h12M98 168h14M98 174h14" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-<path d="M214 344v90M370 344v90" stroke="#7A5B4A" stroke-width="10" stroke-linecap="round"/><rect x="194" y="332" width="196" height="16" rx="8" fill="#7A5B4A"/>
-<path d="M264 288h46v30a14 14 0 0 1-14 14h-18a14 14 0 0 1-14-14z" fill="#F4876B"/><path d="M310 297h6a10 10 0 0 1 0 20h-6" fill="none" stroke="#F4876B" stroke-width="6"/><path d="M272 297v18" stroke="#FBC1AE" stroke-width="5" stroke-linecap="round"/>
-<path d="M65 392C62 350 60 330 66 288c18 30 14 70 2 104zM62 392C50 360 34 340 16 334c4 32 22 52 44 58zM68 392c8-34 24-52 46-60 0 34-18 54-44 60z" fill="#6FAE86"/><path d="M34 388h62l-8 50a8 8 0 0 1-8 7H50a8 8 0 0 1-8-7z" fill="#fff"/><path d="M37 406h56l-2 12H39z" fill="#8FC3A3"/>
-<path d="M150 414l-3-22 17 9zM176 401l17-9-2 24z" fill="#7A5B4A"/><path d="M130 440c0-24 20-36 52-36 34 0 54 16 54 36s-18 25-54 25-52-3-52-25z" fill="#7A5B4A"/><path d="M232 442c8 20-26 24-46 18" stroke="#6B4F40" stroke-width="9" stroke-linecap="round" fill="none"/><path d="M152 426q5 5 10 0M176 426q5 5 10 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M166 433h7l-3.500 4z" fill="#FBC1AE"/>
-<circle cx="320" cy="454" r="32" fill="#F4876B"/><path d="M297 432q23 20 46 0M290 465q30-20 60 0" fill="none" stroke="#fff" stroke-width="7"/>`;
+<path d="M206 230q34-34 72-8t68-10v36a4 4 0 0 1-4 4H210a4 4 0 0 1-4-4z" fill="#9ADBB8"/><circle cx="238" cy="184" r="13" fill="#fff"/><circle cx="253" cy="188" r="10" fill="#fff"/><path d="M273 156h6v96h-6z" fill="#fff"/>
+<ellipse cx="200" cy="452" rx="176" ry="38" fill="#9ADBB8"/><ellipse cx="200" cy="452" rx="150" ry="29" fill="#C9EFD9"/>
+<path d="M300 0v52" stroke="#C98A9B" stroke-width="4"/><path d="M256 104q4-54 44-54t44 54z" fill="#C98A9B"/><path d="M282 104h36a18 18 0 0 1-36 0z" fill="#FFF6C9"/>
+<circle cx="90" cy="90" r="38" fill="#C98A9B"/><circle cx="90" cy="90" r="31" fill="#fff"/><path d="M90 90V68M90 90l15 9" stroke="#C98A9B" stroke-width="5" stroke-linecap="round"/><circle cx="90" cy="90" r="4" fill="#FF7F96"/>
+<rect x="34" y="216" width="140" height="10" rx="5" fill="#fff"/><rect x="54" y="160" width="20" height="56" rx="3" fill="#9ADBB8"/><rect x="76" y="168" width="16" height="48" rx="3" fill="#FF7F96"/><rect x="94" y="156" width="22" height="60" rx="3" fill="#C98A9B"/><path d="M121 170l15-5 14 47-15 4z" fill="#9ADBB8"/><path d="M58 170h12M98 168h14M98 174h14" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+<path d="M214 344v90M370 344v90" stroke="#C98A9B" stroke-width="10" stroke-linecap="round"/><rect x="194" y="332" width="196" height="16" rx="8" fill="#C98A9B"/>
+<path d="M264 288h46v30a14 14 0 0 1-14 14h-18a14 14 0 0 1-14-14z" fill="#FF7F96"/><path d="M310 297h6a10 10 0 0 1 0 20h-6" fill="none" stroke="#FF7F96" stroke-width="6"/><path d="M272 297v18" stroke="#FFC0CB" stroke-width="5" stroke-linecap="round"/>
+<path d="M65 392C62 350 60 330 66 288c18 30 14 70 2 104zM62 392C50 360 34 340 16 334c4 32 22 52 44 58zM68 392c8-34 24-52 46-60 0 34-18 54-44 60z" fill="#66C294"/><path d="M34 388h62l-8 50a8 8 0 0 1-8 7H50a8 8 0 0 1-8-7z" fill="#fff"/><path d="M37 406h56l-2 12H39z" fill="#9ADBB8"/>
+<path d="M150 414l-3-22 17 9zM176 401l17-9-2 24z" fill="#F9BE7C"/><path d="M130 440c0-24 20-36 52-36 34 0 54 16 54 36s-18 25-54 25-52-3-52-25z" fill="#F9BE7C"/><path d="M232 442c8 20-26 24-46 18" stroke="#E89A5B" stroke-width="9" stroke-linecap="round" fill="none"/><path d="M152 426q5 5 10 0M176 426q5 5 10 0" stroke="#5C3A46" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M166 433h7l-3.500 4z" fill="#FFC0CB"/>
+<circle cx="320" cy="454" r="32" fill="#FF7F96"/><path d="M297 432q23 20 46 0M290 465q30-20 60 0" fill="none" stroke="#fff" stroke-width="7"/>`;
