@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>아이 눈</title>
+<meta name="description" content="비추면 이름과 이야기를 들려주는 우리 아이 사물 도감. 카메라 영상은 휴대폰 밖으로 나가지 않아요.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#2557F5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="아이 눈">
+<link rel="preload" href="vendor/jua.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+
+  <section id="s-hello" class="screen" hidden>
+    <svg class="room" viewBox="0 30 400 330" preserveAspectRatio="xMidYMid slice" role="img" aria-label="시계, 전등, 책, 컵이 있는 노란 방"></svg>
+    <form id="helloForm" class="panel" autocomplete="off">
+      <h1>아이 눈</h1>
+      <p>비추는 사물마다 이름표가 뜨고, 누르면 이야기를 들려줘요. <b>카메라 영상은 휴대폰 밖으로 나가지 않아요.</b></p>
+      <label for="kidName">아이 이름이나 별명 <small>(비워도 돼요)</small></label>
+      <input id="kidName" maxlength="10">
+      <fieldset><legend>나이</legend><div class="seg" id="helloAge"></div></fieldset>
+      <button class="big" id="helloGo" type="submit"><svg><use href="#i-cam"/></svg>카메라 켜고 시작</button>
+      <button class="text" id="helloTry" type="button">카메라 없이 연습 방 보기</button>
+    </form>
+  </section>
+
+  <section id="s-find" class="screen" hidden>
+    <div id="home">
+      <header class="top"><b class="logo">아이 눈</b><button class="round" data-act="parents" aria-label="보호자 화면"><svg><use href="#i-user"/></svg></button></header>
+      <div class="eyes" aria-hidden="true"><i></i><i></i></div>
+      <h2 id="greet"></h2>
+      <div id="mission"></div>
+      <div class="actions">
+        <button class="big" data-act="camera"><svg><use href="#i-cam"/></svg>카메라로 찾기</button>
+        <div class="two">
+          <button class="mid" data-act="photo"><svg><use href="#i-pic"/></svg>사진으로 찾기</button>
+          <button class="mid" data-act="room"><svg><use href="#i-room"/></svg>연습 방</button>
+        </div>
+        <div id="homeNote" role="status"></div>
+        <button class="text" id="learn" data-act="learn" hidden></button>
+      </div>
+    </div>
+    <div id="stage" hidden>
+      <video id="video" playsinline muted></video>
+      <div id="plate"><canvas id="shot"></canvas><div id="pins"></div></div>
+      <div class="stageTop"><button class="round" data-act="leave" aria-label="나가기"><svg><use href="#i-x"/></svg></button><div id="hint" role="status" aria-live="polite"></div></div>
+      <div id="dock">
+        <button id="eye" aria-label="이거 뭐야?"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" class="trk"/><circle cx="50" cy="50" r="46" class="prg" pathLength="100"/><circle cx="50" cy="50" r="38" fill="#fff"/><g class="iris"><circle cx="50" cy="50" r="22" fill="#2557F5"/><circle cx="50" cy="50" r="11" fill="#10235E"/><circle cx="57" cy="43" r="5" fill="#fff"/></g><circle cx="50" cy="50" r="38" class="lid"/></svg></button>
+        <button class="mid" id="again" data-act="again" hidden>다른 곳 찾기</button>
+        <div id="confirm" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-dex" class="screen light" hidden>
+    <header class="top"><h2>내 도감</h2><b id="dexCount"></b></header>
+    <div id="dexGoal"></div>
+    <div class="chips" id="dexCats"></div>
+    <div id="dexGrid"></div>
+  </section>
+
+  <section id="s-play" class="screen" hidden><div id="play"></div></section>
+
+  <section id="s-parent" class="screen light" hidden>
+    <header class="top"><h2>보호자 화면</h2><button class="round" data-act="home" aria-label="닫기"><svg><use href="#i-x"/></svg></button></header>
+    <div id="parent"></div>
+  </section>
+
+  <nav id="nav" hidden>
+    <button data-tab="find"><svg><use href="#i-eye"/></svg>찾기</button>
+    <button data-tab="dex"><svg><use href="#i-dex"/></svg>도감</button>
+    <button data-tab="play"><svg><use href="#i-play"/></svg>놀이</button>
+  </nav>
+
+  <div id="rest" hidden><div class="eyes shut" aria-hidden="true"><i></i><i></i></div><h2>눈이 쉬는 시간이야</h2><p>오늘 정한 시간만큼 놀았어. 이제 진짜 눈으로 둘러보자!</p><button class="text" data-act="more">보호자: 10분 더 하기</button></div>
+</div>
+
+<dialog id="card" aria-labelledby="cName"></dialog>
+<dialog id="gate" aria-labelledby="gateQ"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="file" accept="image/*" hidden aria-label="사진 고르기">
+
+<svg hidden>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M17 9.500a2.500 2.500 0 1 0 0-5M18.500 20c0-2-.3-3.500-1-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/></symbol>
+  <symbol id="i-pic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M4 17l5-5 4 4 3-3 4 4"/><circle cx="15" cy="9" r="1"/></symbol>
+  <symbol id="i-room" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-dex" viewBox="0 0 24 24"><rect x="3" y="3" width="7.500" height="7.500" rx="2"/><rect x="13.500" y="3" width="7.500" height="7.500" rx="2"/><rect x="3" y="13.500" width="7.500" height="7.500" rx="2"/><rect x="13.500" y="13.500" width="7.500" height="7.500" rx="2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.500v7l5.500-3.500z"/></symbol>
+  <symbol id="i-snd" viewBox="0 0 24 24"><path d="M4 9.500h4l5-4v13l-5-4H4zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.700 5.800 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3.100 1.200-6.200L3 9.600l6.300-.8z"/></symbol>
+</svg>
+<script src="data.js"></script>
+<script src="words.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

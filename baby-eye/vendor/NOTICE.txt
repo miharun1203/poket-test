@@ -1,0 +1,4 @@
+이 앱에 쓰인 공개 소프트웨어
+- D-FINE-S (Objects365) 사물 인식 모델: Apache-2.0, github.com/Peterande/D-FINE (416px ONNX로 변환, 가중치 16비트 저장)
+- ONNX Runtime Web: MIT, Microsoft
+- 주아체: SIL OFL 1.1, 우아한형제들
