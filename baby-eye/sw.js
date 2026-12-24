@@ -1,5 +1,5 @@
 // 오프라인 사용과 빠른 인식(여러 코어)을 위한 서비스워커. 이 폴더의 파일만 다룬다.
-const V = 'babyeye-1', SHELL = ['./', 'app.css', 'data.js', 'words.js', 'app.js', 'detector.js', 'manifest.webmanifest', 'icon-192.png'];
+const V = 'babyeye-2', SHELL = ['./', 'app.css', 'data.js', 'words.js', 'app.js', 'detector.js', 'manifest.webmanifest', 'icon-192.png', 'privacy.html'];
 const BIG = 'babyeye-model-1'; // 모델과 글꼴: 파일이 바뀔 때만 번호를 올린다
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('babyeye-') && x !== V && x !== BIG).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
@@ -9,7 +9,7 @@ async function big(req) {
   const r = await fetch(req); if (r.status === 200) c.put(req.url, r.clone()).catch(() => {}); return r;
 }
 async function shell(req) {
-  const c = await caches.open(V), key = req.mode === 'navigate' ? './' : req.url;
+  const c = await caches.open(V), key = req.mode === 'navigate' && !req.url.includes('privacy') ? './' : req.url;
   try { const r = await fetch(req.url, { cache: 'no-cache' }); if (r.status === 200) c.put(key, r.clone()).catch(() => {}); return r; }
   catch (x) { const hit = await c.match(key); if (hit) return hit; throw x; }
 }

@@ -35,7 +35,7 @@ for (const r of ROOM_ITEMS) STORIES[r.n] = MODES.map(([k]) => r.stories[k]);
 
 /* ───────── 설정 저장 ───────── */
 const KEY = 'babyeye.v8';
-const S = { name: '', age: 3, ready: false, sayName: true, limit: 20, day: '', used: 0, extra: 0, found: [], stars: 0 };
+const S = { name: '', age: 3, ready: false, sayName: true, limit: 20, day: '', used: 0, extra: 0, found: [], stars: 0, saved: 0, told: false };
 try {
   const o = JSON.parse(localStorage.getItem(KEY) || '{}');
   for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = Array.isArray(S[k]) ? (Array.isArray(o[k]) ? o[k] : S[k]) : o[k];
@@ -72,7 +72,8 @@ const delCard = c => { cards.delete(c.id); dropUrl(c.id); return tx('cards', 're
 const str = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
 
 /* ───────── 사물 인식기 ───────── */
-const SIZE = 416, DET = { state: 'off', v: 0, worker: null, id: 0, wait: null, now: null };
+// 라벨이 달린 사진 128장으로 재서 정한 값: 이름표는 SHOW, 소리로 말하는 것은 더 확실한 SURE부터
+const SHOW = .5, SURE = .65, SIZE = 416, DET = { state: 'off', v: 0, worker: null, id: 0, wait: null, now: null };
 const probe = el('canvas', { width: SIZE, height: SIZE }), pctx = probe.getContext('2d', { willReadFrequently: true });
 const wait = (p, ms) => { let t; return Promise.race([p, new Promise(r => t = setTimeout(r, ms))]).finally(() => clearTimeout(t)); };
 function loadDet() {
@@ -197,6 +198,7 @@ const stars = (n, max) => el('span', { cls: 'stars', role: 'img', 'aria-label': 
 function home() {
   rollDay(); const m = mission(), n = Math.min(3, S.found.length);
   $('greet').textContent = (S.name ? josa(S.name, '아', '야') + ', ' : '') + (n >= 3 ? '오늘 찾기를 다 했어!' : '오늘은 뭘 찾아볼까?');
+  $('keep').hidden = cards.size < 5 || Date.now() - S.saved < 12096e5;
   $('mission').replaceChildren(el('div', {}, '오늘의 찾기', el('b', {}, m.t + ' 3개')), stars(n, 3)); detNote();
 }
 
@@ -234,7 +236,7 @@ async function startCam() {
     if (req !== camReq || tab !== 'find') { s.getTracks().forEach(t => t.stop()); return; }
     stream = s; video.srcObject = s; await video.play().catch(() => {});
     s.getVideoTracks()[0]?.addEventListener('ended', () => { if (stream === s) { leave(); home(); } });
-    said.clear(); live();
+    said.clear(); live(); if (!S.told) { S.told = true; save(); sayAt = Date.now() + 2500; V.say('궁금한 걸 비춰 봐. 이름표가 나오면 눌러 봐!'); }
   } catch (e) { if (req === camReq && tab === 'find') { stage('idle'); camHelp(e?.name); } }
 }
 function live() { source = 'cam'; clearPins(); stage('live'); ring(0); hint('궁금한 걸 비춰 봐'); detNote(); look(++loopId); }
@@ -269,13 +271,13 @@ function track(list) {
     let best = null, v = .15; for (const d of left) if (d.w === o.w && d.p > .28) { const s = iou(d.b, o.b); if (s > v) { v = s; best = d; } }
     if (best) { left.delete(best); o.miss = 0; o.hit++; o.p = o.p * .6 + best.p * .4; o.a = toObj(best, list).a; const k = v > .8 ? .35 : .75; o.b = o.b.map((x, i) => x + (best.b[i] - x) * k); } else o.miss++;
   }
-  for (const d of left) if (d.p > .45 && !objs.some(o => o.w === d.w || iou(o.b, d.b) > .7) ) objs.push(Object.assign(toObj(d, list), { p: d.p, hit: 1, miss: 0 }));
+  for (const d of left) if (d.p > SHOW && !objs.some(o => o.w === d.w || iou(o.b, d.b) > .7) ) objs.push(Object.assign(toObj(d, list), { p: d.p, hit: 1, miss: 0 }));
   const gone = objs.filter(o => o.miss > 2); objs = objs.filter(o => o.miss <= 2).sort((a, b) => b.hit - a.hit || b.p - a.p);
   objs.slice(12).forEach(o => gone.push(o)); objs.length = Math.min(objs.length, 12);
   const show = objs.filter(o => o.hit > 1).slice(0, top); objs.forEach(o => o.on = show.includes(o)); gone.forEach(unpin); drawPins();
   // 글을 못 읽는 아이를 위해 새로 나타난 이름을 말해 준다
   const now = Date.now(); if (!S.sayName || V.state !== 'off' || now - sayAt < 2200) return;
-  const fresh = show.filter(o => o.hit > 3 && now - (said.get(o.n) || 0) > 45e3).sort((a, b) => (b.b[2] - b.b[0]) * (b.b[3] - b.b[1]) - (a.b[2] - a.b[0]) * (a.b[3] - a.b[1]))[0];
+  const fresh = show.filter(o => o.hit > 3 && o.p > SURE && now - (said.get(o.n) || 0) > 45e3).sort((a, b) => (b.b[2] - b.b[0]) * (b.b[3] - b.b[1]) - (a.b[2] - a.b[0]) * (a.b[3] - a.b[1]))[0];
   if (fresh) { said.set(fresh.n, now); sayAt = now; V.say(fresh.n + '!'); }
 }
 function freeze(src, x, y, w, h) {
@@ -305,7 +307,7 @@ $('file').onchange = async e => {
     source = 'photo'; clearPins(); stage('result'); freeze(bmp, 0, 0, bmp.width, bmp.height); fit(); bmp.close(); hint('뭐가 있나 보는 중이야'); loadDet();
     for (let i = 0; i < 600 && DET.state === 'load'; i++) { hint($('learn').textContent); await new Promise(r => setTimeout(r, 200)); if (mode !== 'result' || source !== 'photo') return; }
     const list = await detect(shot); if (mode !== 'result' || source !== 'photo') return;
-    const seen = []; for (const d of list || []) if (d.p > .38 && seen.length < 8 && !seen.some(o => o.w === d.w || iou(o.b, d.b) > .7)) seen.push(Object.assign(toObj(d, list), { on: true }));
+    const seen = []; for (const d of list || []) if (d.p > SHOW && seen.length < 8 && !seen.some(o => o.w === d.w || iou(o.b, d.b) > .7)) seen.push(Object.assign(toObj(d, list), { on: true }));
     objs = seen; drawPins(); hint(objs.length ? '이름표를 눌러 봐!' : list ? '아는 게 안 보여. 다른 사진을 골라 볼까?' : '지금은 볼 수 없어. 잠시 뒤에 다시 해 볼까?');
   } catch { stage('idle'); $('homeNote').replaceChildren('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.'); }
 };
@@ -342,7 +344,7 @@ function choose(o) {
   sel = o; drawPins(); chime(POP);
   if (o.got && cards.has(o.got)) { openCard(cards.get(o.got)); return; }
   $('again').hidden = true; const box = $('confirm'); box.hidden = false;
-  box.replaceChildren(el('div', { cls: 'q' }, josa(o.n, '이야', '야') + ', 맞아?'), el('div', { cls: 'two' }, el('button', { cls: 'mid', on: () => rename(o, '그럼 뭘까?') }, '아니야'), el('button', { cls: 'big', on: () => capture(o) }, '맞아!')));
+  box.replaceChildren(el('div', { cls: 'q' }, josa(o.n, '이야', '야') + ', 맞아?'), el('div', { cls: 'two' }, el('button', { cls: 'mid', on: () => rename(o, '그럼 뭘까?') }, icon('x'), '아니야'), el('button', { cls: 'big', on: () => capture(o) }, icon('ok'), '맞아!')));
   lift(o); V.say(josa(o.n, '이야', '야') + '. 맞아?');
 }
 // 확인창에 사물이 가리면 사진을 위로 밀어 준다
@@ -398,6 +400,7 @@ function drawCard() {
     el('p', { id: 'cText', 'aria-live': 'polite' }, cardText()),
     cView === 'say' && c.ask && el('div', { cls: 'ask' }, c.ask),
     el('div', { cls: 'two' }, voiceBtn, recBtn),
+    tab === 'dex' && c.photo && el('button', { cls: 'text', on: () => gate(() => sendCard(c), '사진이 든 카드를 다른 사람에게 보내요. 사진에 얼굴이나 집 주소가 없는지 확인해 주세요.') }, '이 카드 보내기'),
     tab === 'dex' && el('button', { cls: 'text danger', on: () => gate(() => { delCard(c); $('card').close(); dex(); }, `${c.name} 카드를 지워요. 사진과 녹음도 사라져요.`) }, '이 카드 지우기')));
   V.onset = s => { const b = $('cVoice'); if (b) b.replaceChildren(icon(s === 'on' ? 'pause' : 'snd'), s === 'on' ? '잠깐 멈춤' : s === 'paused' ? '이어 듣기' : '다시 듣기'); }; V.onset(V.state);
 }
@@ -467,6 +470,40 @@ function gate(then, note, always = !!note) {
 }
 
 /* ───────── 보호자 화면 ───────── */
+// 파일로 내보내기: 휴대폰은 공유창, 안 되면 내려받기
+async function handOut(blob, name) {
+  const f = new File([blob], name, { type: blob.type });
+  if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return true; } catch (e) { if (e?.name === 'AbortError') return false; } }
+  const url = URL.createObjectURL(blob), a = el('a', { href: url, download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(url), 30e3); return true;
+}
+async function sendCard(c) {
+  const cv = el('canvas', { width: 1080, height: 1350 }), g = cv.getContext('2d'), bmp = await createImageBitmap(c.photo);
+  g.fillStyle = '#FFEBDA'; g.fillRect(0, 0, 1080, 1350); g.save(); g.beginPath(); g.roundRect(120, 110, 840, 840, 120); g.clip(); g.drawImage(bmp, 120, 110, 840, 840); g.restore(); bmp.close();
+  g.fillStyle = '#4E3B31'; g.textAlign = 'center'; g.font = '110px Jua, sans-serif'; g.fillText(c.name, 540, 1100, 900); g.font = '52px Jua, sans-serif'; g.fillText((S.name ? josa(S.name, '이가', '가') : '우리 아이가') + ' 찾았어요!', 540, 1200, 900); g.fillStyle = '#A8482B'; g.fillText('Baby Eye', 540, 1290);
+  await handOut(await new Promise(r => cv.toBlob(r, 'image/jpeg', .9)), 'baby-eye-card.jpg');
+}
+// 저장 파일: 사진과 녹음까지 한 파일에 담는다. 되살릴 때는 모르는 형식을 모두 버린다
+const toUrl = b => new Promise(r => { if (!b) return r(''); const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(''); f.readAsDataURL(b); });
+const fromUrl = (u, kind) => { const m = typeof u === 'string' && u.length < 4e6 && new RegExp(`^data:(${kind}/[a-z0-9.+-]+)(;[a-z0-9=.,_ "-]+)*;base64,([A-Za-z0-9+/=]+)$`, 'i').exec(u); if (!m) return null; try { return new Blob([Uint8Array.from(atob(m[3]), x => x.charCodeAt(0))], { type: m[1] }); } catch { return null; } };
+async function backup() {
+  const list = []; for (const c of cards.values()) list.push({ ...c, photo: await toUrl(c.photo), voice: await toUrl(c.voice) });
+  const ok = await handOut(new Blob([JSON.stringify({ app: 'baby-eye', v: 1, name: S.name, age: S.age, stars: S.stars, praise: await toUrl(praise), cards: list })], { type: 'application/json' }), 'baby-eye-cards.json');
+  if (ok) { S.saved = Date.now(); save(); parent(); }
+}
+$('restore').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    if (f.size > 2e8) throw 0; const o = JSON.parse(await f.text()); if (o?.app !== 'baby-eye' || !Array.isArray(o.cards)) throw 0; let n = 0;
+    for (const x of o.cards.slice(0, 5000)) {
+      const name = str(x?.name, 12), id = idOf(name); if (!name || cards.has(id)) continue;
+      const c = { id, name, eng: str(x.eng, 30), cat: CATS.includes(x.cat) ? x.cat : '그 밖', say: str(x.say, 200), ask: str(x.ask, 100), warn: x.warn === true, at: Number.isFinite(x.at) ? x.at : Date.now(), n: Number.isFinite(x.n) ? x.n : 1, photo: fromUrl(x.photo, 'image'), voice: fromUrl(x.voice, '(?:audio|video)') };
+      if (!c.voice) delete c.voice; await putCard(c); n++;
+    }
+    if (!praise) { praise = fromUrl(o.praise, '(?:audio|video)'); if (praise) tx('kv', 'readwrite', s => s.put(praise, 'praise')); }
+    if (!S.name) S.name = str(o.name, 10); if (Number.isFinite(o.stars)) S.stars = Math.max(S.stars, o.stars | 0); save(); parent(); toast(`카드 ${n}개를 되살렸어요.`);
+  } catch { toast('Baby Eye에서 저장한 파일이 아니에요.'); }
+};
+const APP = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let installEvt = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
 function parent() {
   const all = sorted(), wk = all.filter(c => Date.now() - c.at < 6048e5), top = CATS.map(c => [c, all.filter(x => x.cat === c).length]).sort((a, b) => b[1] - a[1])[0];
@@ -476,21 +513,22 @@ function parent() {
   $('parent').replaceChildren(
     el('div', { cls: 'nums' }, el('div', {}, el('b', {}, String(all.length)), '모은 낱말'), el('div', {}, el('b', {}, String(wk.length)), '최근 7일'), el('div', {}, el('b', {}, String(S.stars)), '받은 별')),
     all.length ? el('div', { cls: 'set' }, el('h3', {}, '함께 이야기해 보세요'), el('p', {}, `요즘 "${top[0]}" 낱말을 가장 많이 찾았어요. 최근에 찾은 것: ${all.slice(0, 6).map(c => c.name).join(', ')}`)) : '',
+    el('div', { cls: 'note' }, el('h3', {}, '모은 카드 지키기'), el('div', {}, !APP && IOS ? '사파리는 한동안 안 쓰면 모은 카드를 지울 수 있어요. 아래 "홈 화면에 앱으로 두기"를 꼭 해 주시고, 가끔 파일로 저장해 주세요.' : '카드는 이 휴대폰에만 있어요. 가끔 파일로 저장해 두면 휴대폰을 바꿔도 되살릴 수 있어요.'), el('div', { cls: 'two' }, el('button', { cls: 'mid', disabled: !all.length, on: backup }, '파일로 저장'), el('button', { cls: 'mid', on: () => $('restore').click() }, '되살리기'))),
     el('div', { cls: 'set' }, el('h3', {}, '칭찬 목소리'), el('p', {}, '"찾았다, 잘했어!"를 직접 녹음해 두면 아이가 사물을 찾을 때마다 들려줘요. 사물 카드마다 따로 녹음할 수도 있어요.'), el('div', { cls: 'two' }, pr, praise && el('button', { cls: 'mid', on: () => V.play(praise) }, icon('snd'), '들어보기'))),
     el('div', { cls: 'set' }, el('label', { htmlFor: 'pName' }, '아이 이름이나 별명'), name),
     el('div', { cls: 'set' }, el('h3', {}, '나이'), seg(AGES, () => S.age, v => S.age = v)),
     el('div', { cls: 'set' }, el('h3', {}, '하루 사용 시간'), seg([[10, '10분'], [20, '20분'], [30, '30분'], [0, '제한 없음']], () => S.limit, v => S.limit = v)),
     el('div', { cls: 'set' }, el('h3', {}, '카메라에 보이는 이름'), seg([[true, '소리로 말해 주기'], [false, '누를 때만']], () => S.sayName, v => S.sayName = v)),
-    el('div', { cls: 'set' }, el('h3', {}, '개인정보'), el('p', {}, '카메라 영상과 사진은 이 휴대폰 안에서만 살펴보고 어디로도 보내지 않아요. 카드, 녹음한 목소리, 아이 이름도 이 휴대폰에만 저장돼요. 광고와 분석 도구, 회원가입이 없어요. 브라우저 기록을 지우면 함께 사라져요.'),
+    el('div', { cls: 'set' }, el('h3', {}, '개인정보'), el('p', {}, '카메라 영상과 사진은 이 휴대폰 안에서만 살펴보고 어디로도 보내지 않아요. 카드, 녹음한 목소리, 아이 이름도 이 휴대폰에만 저장돼요. 광고와 분석 도구, 회원가입이 없어요. 브라우저 기록을 지우면 함께 사라져요.'), el('a', { href: 'privacy.html' }, '개인정보 안내 자세히 보기'),
       el('button', { cls: 'text danger', on: () => gate(wipe, `카드 ${all.length}개와 사진, 녹음, 설정을 모두 지워요. 되돌릴 수 없어요.`) }, '모든 기록 지우기')),
     el('div', { cls: 'set' }, el('h3', {}, '홈 화면에 앱으로 두기'), el('p', {}, installEvt ? '아이콘을 만들면 앱처럼 전체 화면으로 열리고 인터넷 없이도 돼요.' : IOS ? '사파리 아래쪽 공유 버튼 → "홈 화면에 추가"를 누르면 앱처럼 열려요.' : '브라우저 메뉴(점 세 개) → "홈 화면에 추가"를 누르면 앱처럼 열려요.'), installEvt && el('button', { cls: 'mid', on: async () => { const e = installEvt; installEvt = null; await e.prompt(); parent(); } }, '홈 화면에 추가'),
-      navigator.share && el('button', { cls: 'mid', on: () => navigator.share({ title: '아이 눈', url: location.href }).catch(() => {}) }, '다른 가족에게 보내기')));
+      navigator.share && el('button', { cls: 'mid', on: () => navigator.share({ title: 'Baby Eye', url: location.href }).catch(() => {}) }, '다른 가족에게 보내기')));
 }
 async function wipe() {
   [...cards.values()].forEach(c => { dropUrl(c.id); }); cards.clear(); praise = null;
   await Promise.all([tx('cards', 'readwrite', s => s.clear()), tx('kv', 'readwrite', s => s.clear())]);
   try { localStorage.removeItem(KEY); } catch {}
-  Object.assign(S, { name: '', age: 3, ready: false, sayName: true, limit: 20, day: today(), used: 0, extra: 0, found: [], stars: 0 }); go('hello'); toast('모두 지웠어요.');
+  Object.assign(S, { name: '', age: 3, ready: false, sayName: true, limit: 20, day: today(), used: 0, extra: 0, found: [], stars: 0, saved: 0, told: false }); go('hello'); toast('모두 지웠어요.');
 }
 
 /* ───────── 사용 시간 ───────── */
