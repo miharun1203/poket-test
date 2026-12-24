@@ -86,7 +86,7 @@ function loadDet() {
   if (DET.state === 'load' || DET.state === 'ready') return;
   DET.state = 'load'; DET.v = 0; DET.worker?.terminate(); DET.two = false;
   const fail = () => { DET.state = 'fail'; DET.wait?.(null); DET.wait = null; detNote(); };
-  try { DET.worker = new Worker('detector.js?v=8', { type: 'module' }); } catch { return fail(); }
+  try { DET.worker = new Worker('detector.js?v=9', { type: 'module' }); } catch { return fail(); }
   DET.worker.onerror = fail;
   DET.worker.onmessage = ({ data: d }) => {
     if (d.t === 'load') { DET.v = d.v; detNote(); }

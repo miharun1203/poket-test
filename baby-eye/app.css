@@ -138,7 +138,7 @@ dialog::backdrop{background:#5C3A4699}dialog[open]{animation:up .25s}
 .left{font:400 18px Jua,sans-serif;color:#6D4BB0}.mid2{text-align:center;font-size:16px}
 .my{background:#fff;border-radius:32px;padding:12px 20px 12px 12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;box-shadow:var(--puff)}.my b,.my strong{font:400 21px/1.2 Jua,sans-serif;display:block}.my strong{font-size:30px;color:var(--link)}.my span:not(.face){font-size:15px}
 .face{display:block;width:54px}.face svg{width:100%;height:auto;display:block}
-.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;margin-top:4px}.podium div{display:grid;justify-items:center;gap:6px;text-align:center}.podium .face{width:72px;margin-bottom:-8px}.podium .p0{order:0}.podium .p0 .face{width:92px}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;margin-top:4px}.podium div{display:grid;justify-items:center;gap:6px;text-align:center}.podium .face{width:72px;margin-bottom:-8px}.podium .p0{grid-area:1/2}.podium .p1{grid-area:1/1}.podium .p2{grid-area:1/3}.podium .p0 .face{width:92px}
 .podium b{font:400 16px/1.2 Jua,sans-serif;min-height:38px;display:grid;align-items:end}
 .podium i{width:100%;border-radius:24px 24px 14px 14px;padding:10px 4px;font:400 18px/1.2 Jua,sans-serif;display:grid;align-content:start;box-shadow:var(--puff)}.podium strong{font-weight:400;font-size:34px;line-height:1}
 .p0 i{background:#FFD25E;height:122px}.p1 i{background:#FFC4D0;height:92px}.p2 i{background:#BDEBD0;height:76px}
